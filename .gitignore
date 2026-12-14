@@ -1,0 +1,17 @@
+node_modules/
+src-tauri/target/
+sample/*.pdf
+sample/**/*.pdf
+src/assets/sample/
+.DS_Store
+Thumbs.db
+
+
+# 개인정보·임시 산출물
+sample/
+temp_inspect/
+tools/temp_*/
+tools/*.pdf
+*.log
+release/
+__pycache__/

@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minos SafeFlow</title>
+  <script>
+    try {
+      const t = localStorage.getItem('nw-theme') || 'system';
+      const resolved = t === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+      document.documentElement.setAttribute('data-theme', resolved);
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="splash.css">
+</head>
+<body>
+  <!-- NW-29: 오프닝(스플래시) 화면 -->
+  <div id="splash-screen" class="no-print" role="dialog" aria-label="Minos SafeFlow 시작 화면">
+    <div class="splash-card">
+      <div class="splash-wordmark">
+        <span class="splash-wordmark-minos">Minos</span>
+        <span class="splash-wordmark-flow">SafeFlow</span>
+      </div>
+      <div class="splash-sub-title">Minos SafeFlow — 안전교육일지툴</div>
+      <p class="splash-desc">
+        현장의 안전관리자는 매일 교육일지·첨부 서류·증빙 사진을 만들고 출력하는 반복 작업에 많은 시간을 씁니다. Minos SafeFlow 는 그 번거롭고 반복적인 작업을 간소화하고 효율적으로 처리하도록 만든 도구입니다. 바쁜 현장의 안전관리자들의 시간을 조금이라도 줄여 드려, 그 시간이 더 안전한 현장을 만드는 데 쓰이기를 바라는 마음으로 만들었습니다.
+      </p>
+      <div class="splash-footer-meta">
+        <span id="splash-contact-email">후원 및 문의 : github.com/hguyswow/Minos-SafeFlow</span>
+        <span>v0.6.0</span>
+      </div>
+      <div class="splash-actions">
+        <button type="button" id="btn-splash-start" class="btn-splash-start">시작하기</button>
+      </div>
+      <div class="splash-skip-hint">클릭하면 시작합니다</div>
+    </div>
+  </div>
+
+  <div id="app">
+    <!-- 좌측 사이드바 네비게이션 -->
+    <aside class="sidebar no-print">
+      <div class="sidebar-header">
+        <h1 class="app-title">Minos SafeFlow</h1>
+        <span class="app-subtitle">안전교육일지툴</span>
+        <span class="app-version">v0.6.0</span>
+      </div>
+      <nav class="tab-nav">
+        <button class="nav-tab active" data-tab="gapji">
+          <span class="nav-icon">📝</span>
+          <span class="nav-label">갑지 작성</span>
+        </button>
+        <button class="nav-tab" data-tab="attach">
+          <span class="nav-icon">📎</span>
+          <span class="nav-label">첨부 · 서명</span>
+        </button>
+        <button class="nav-tab" data-tab="evidence">
+          <span class="nav-icon">🪪</span>
+          <span class="nav-label">증빙 사진</span>
+        </button>
+        <button class="nav-tab" data-tab="lessons">
+          <span class="nav-icon">📚</span>
+          <span class="nav-label">교안 자료</span>
+        </button>
+        <button class="nav-tab" data-tab="settings">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">설정</span>
+        </button>
+        <button type="button" id="btn-open-guide" class="nav-tab nav-guide-btn">
+          <span class="nav-icon">📖</span>
+          <span class="nav-label">프로그램 가이드</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <!-- NW-15: 가운데 화면 배율 컨트롤 (80% ~ 150%) -->
+        <div class="content-zoom-control" title="가운데 화면 배율 (Ctrl + 휠 / 단축키)">
+          <button type="button" id="btn-zoom-out" class="btn-zoom-step" title="화면 축소 (Ctrl + -)">−</button>
+          <button type="button" id="btn-zoom-reset" class="btn-zoom-reset" title="100% 기본 배율 (Ctrl + 0)">
+            <span id="content-zoom-val">100%</span>
+          </button>
+          <button type="button" id="btn-zoom-in" class="btn-zoom-step" title="화면 확대 (Ctrl + +)">+</button>
+          <button type="button" id="btn-theme-toggle" class="btn-theme-toggle" title="화면 테마: 시스템 자동 (클릭하여 전환)" aria-label="테마 전환">🖥️</button>
+        </div>
+        <div id="status-indicator" class="status-ready">준비됨</div>
+      </div>
+    </aside>
+
+    <!-- NW-21: 사이드바 너비 조절 핸들 -->
+    <div class="col-resizer no-print" id="resizer-sidebar" data-var="--w-sidebar" data-target="sidebar" data-side="left" data-default="220" data-min="160" data-max="360" title="사이드바 너비 조절 (더블클릭 시 초기화)"></div>
+
+    <!-- 중앙 메인 작업 영역 -->
+    <main class="main-content no-print">
+      <!-- 탭 1: 갑지 작성 -->
+      <section id="tab-gapji" class="tab-pane active">
+        <div class="pane-header session-toolbar">
+          <div>
+            <h2>갑지 작성</h2>
+            <p class="pane-desc">교육실시결과 갑지 양식 (신규채용자 / MSDS / 특별교육)</p>
+          </div>
+          <div class="toolbar-actions">
+            <select id="session-select" class="form-select" title="교육 회차 선택"></select>
+            <button type="button" id="btn-new-session" class="btn btn-secondary btn-sm">+ 새 교육</button>
+            <button type="button" id="btn-clone-session" class="btn btn-secondary btn-sm">복제</button>
+            <button type="button" id="btn-delete-session" class="btn btn-danger-outline btn-sm">삭제</button>
+            <button type="button" id="btn-session-export" class="btn btn-secondary btn-sm" title="현재 세션을 파일(.nwsession)로 저장">💾 세션 저장</button>
+            <button type="button" id="btn-session-import" class="btn btn-secondary btn-sm" title="저장된 세션 파일(.nwsession) 불러오기">📂 불러오기</button>
+            <input type="file" id="input-session-import" accept=".nwsession,.json" style="display: none;">
+            <button type="button" id="btn-print-gapji" class="btn btn-primary btn-sm">🖨️ A4 인쇄 / PDF <span id="preflight-badge-1" class="preflight-badge" style="display: none;"></span></button>
+            <button type="button" id="btn-pdf-gapji" class="btn btn-secondary btn-sm no-print" title="PDF로 저장하기 (인쇄 창 안내)">📄 PDF로 저장</button>
+          </div>
+        </div>
+
+        <form id="gapji-form" class="gapji-form-container">
+          <!-- 1. 교육종류 -->
+          <div class="card">
+            <h3 class="card-title">1. 교육 종류 선택</h3>
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label class="group-label">교육 종류</label>
+                <div class="radio-group">
+                  <label class="radio-label nowrap-label">
+                    <input type="radio" name="gapji-eduType" value="newhire" checked> 신규채용자교육
+                  </label>
+                  <label class="radio-label nowrap-label">
+                    <input type="radio" name="gapji-eduType" value="special"> 위험작업 특별교육
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 특별교육 선택 시 나타나는 작업 목록 (NW-4: 40종 검색 + 우선순위 25종 그룹) -->
+            <div id="special-works-container" class="special-works-box" style="display: none;">
+              <div class="special-works-header">
+                <label class="group-label">특별교육 해당 작업 선택 (다중 선택 가능)</label>
+              </div>
+
+              <!-- 검색 및 공통 포함 옵션 -->
+              <div class="special-works-controls">
+                <input type="text" id="special-works-search" class="special-works-search-input" placeholder="🔍 작업명 또는 번호 검색 (예: 용접, 2, 크레인, 비계)...">
+                <div class="special-works-options">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="gapji-include-common-edu" checked>
+                    <span>공통 법적 교육내용(10개 항목) 포함</span>
+                  </label>
+                  <span id="selected-works-count" class="badge-warning" style="display: none;">선택됨: 0개</span>
+                </div>
+              </div>
+
+              <!-- 미확정 문구 및 넘침 경고 배너 (갑지 출력물 밖 입력 패널에 표시) -->
+              <div id="special-works-warning" class="special-works-warning-banner" style="display: none;">
+                ⚠️ 선택된 작업 중 법정 교육내용 문구가 미확정 상태인 작업이 포함되어 있습니다. (원본 확인 필요)
+              </div>
+              <div id="special-works-overflow-warning" class="special-works-overflow-banner" style="display: none;">
+                ⚠️ 선택된 작업이 많아 A4 1페이지 유지를 위해 글자 크기가 축소되었습니다.
+              </div>
+
+              <!-- 40종 체크리스트 스크롤 영역 -->
+              <div class="special-works-scroll-area">
+                <div id="special-works-list">
+                  <!-- JS에서 40종 작업 (현장 주요 25종 우선순위 + 그 외 15종) 동적 렌더링 -->
+                </div>
+              </div>
+
+              <!-- NW-10: 선택 공종에 연결된 교안 자료 첨부 (선택적 출력) -->
+              <div id="section-lesson-attach" class="special-works-lesson-box" style="display: none;">
+                <div class="special-works-header" style="margin-bottom: 6px;">
+                  <label class="group-label">📚 교안 자료 첨부 (선택 사항)</label>
+                </div>
+                <div id="session-lesson-list" class="session-lesson-list">
+                  <!-- 동적 체크박스 렌더링 -->
+                </div>
+                <span class="field-help" style="margin-top: 4px; display: block;">선택한 공종에 등록된 교안 PDF를 보고서 뒤에 첨부하여 함께 출력합니다.</span>
+              </div>
+            </div>
+
+            <!-- MSDS 갑지 동반 체크 -->
+            <div class="form-group form-check-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="gapji-include-msds" checked>
+                <strong>MSDS 안전교육 갑지 함께 출력 (2쪽 동반)</strong>
+              </label>
+              <span class="field-help">신규채용자 교육 시 MSDS 갑지가 기본 동반 출력됩니다.</span>
+            </div>
+          </div>
+
+          <!-- 2. 현장 및 일시/인원 정보 -->
+          <div class="card">
+            <h3 class="card-title">2. 현장 및 실시 정보</h3>
+            <div class="form-row" style="margin-bottom: 10px;">
+              <div class="form-group flex-1">
+                <label for="gapji-sessionName">회차 이름</label>
+                <input type="text" id="gapji-sessionName" maxlength="60" placeholder="비우면 자동 이름 (예: 2026-11-19 신규채용교육 · 2회차)">
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="gapji-siteName">현장명</label>
+                <input type="text" id="gapji-siteName" list="dl-gapji-siteName" required>
+                <datalist id="dl-gapji-siteName"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="gapji-place">교육 장소</label>
+                <input type="text" id="gapji-place" list="dl-gapji-place" required>
+                <datalist id="dl-gapji-place"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="gapji-date">교육 일시</label>
+                <div class="date-input-wrap">
+                  <input type="date" id="gapji-date" required>
+                  <span id="gapji-date-text" class="formatted-date-badge">11월 2일 2026년</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="gapji-educator">교육실시자</label>
+                <input type="text" id="gapji-educator" list="dl-gapji-educator" required>
+                <datalist id="dl-gapji-educator"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="gapji-headcount">참석 인원 (명)</label>
+                <input type="number" id="gapji-headcount" min="1" value="6" required>
+              </div>
+              <div class="form-group">
+                <label for="gapji-timeText">본 교육 시간 표기</label>
+                <input type="text" id="gapji-timeText" list="dl-gapji-timeText" value="2시간(08:00~10:00)" required placeholder="예: 2시간(08:00~10:00)">
+                <datalist id="dl-gapji-timeText"></datalist>
+              </div>
+              <div class="form-group" id="msds-time-group">
+                <label for="gapji-msdsTimeText">MSDS 교육 시간 표기</label>
+                <input type="text" id="gapji-msdsTimeText" list="dl-gapji-msdsTimeText" value="1시간(10:00~11:00)" placeholder="예: 1시간(10:00~11:00)">
+                <datalist id="dl-gapji-msdsTimeText"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="gapji-contractor">시공사 상호</label>
+                <input type="text" id="gapji-contractor" list="dl-gapji-contractor" required>
+                <datalist id="dl-gapji-contractor"></datalist>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 교육내용 및 추가 문구 -->
+          <div class="card">
+            <h3 class="card-title">3. 세부 교육내용 편집</h3>
+            <div class="form-group">
+              <label>법정 필수 교육내용 문구</label>
+              <div id="legal-text-preview" class="legal-text-preview-box">
+                <!-- JS에서 legal_texts.json 기반 동적 표시 -->
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="gapji-extraNote">[기타 현장 추가] 문구</label>
+              <textarea id="gapji-extraNote" rows="3" placeholder="- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능."></textarea>
+            </div>
+          </div>
+
+          <!-- 4. 관련 사진 2장 업로드 -->
+          <div class="card">
+            <h3 class="card-title">4. 관련 현장 사진 (최대 2장, 세로 배치)</h3>
+            <p class="card-desc">이미지 파일을 드래그하거나 클릭하여 업로드하세요. (클립보드 붙여넣기 Ctrl+V 지원, 자동 1600px 최적화)</p>
+
+            <div class="photo-slots-grid">
+              <!-- 사진 1 -->
+              <div class="photo-slot-card" id="slot-photo-1" data-index="0">
+                <div class="photo-slot-header">
+                  <span>사진 1 (상단)</span>
+                  <button type="button" class="btn btn-sm btn-delete btn-delete-photo" data-index="0" style="display: none;">삭제</button>
+                </div>
+                <div class="photo-preview-dropzone" data-index="0">
+                  <div class="dropzone-empty">
+                    <span class="upload-icon">📷</span>
+                    <span class="upload-text">사진 1 선택 / 드래그</span>
+                  </div>
+                  <img class="photo-img-tag" style="display: none;" alt="사진 1">
+                  <input type="file" accept="image/*" class="file-input-photo" data-index="0" style="display: none;">
+                </div>
+              </div>
+
+              <!-- 사진 2 -->
+              <div class="photo-slot-card" id="slot-photo-2" data-index="1">
+                <div class="photo-slot-header">
+                  <span>사진 2 (하단)</span>
+                  <button type="button" class="btn btn-sm btn-delete btn-delete-photo" data-index="1" style="display: none;">삭제</button>
+                </div>
+                <div class="photo-preview-dropzone" data-index="1">
+                  <div class="dropzone-empty">
+                    <span class="upload-icon">📷</span>
+                    <span class="upload-text">사진 2 선택 / 드래그</span>
+                  </div>
+                  <img class="photo-img-tag" style="display: none;" alt="사진 2">
+                  <input type="file" accept="image/*" class="file-input-photo" data-index="1" style="display: none;">
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- 탭 2: 첨부 · 서명 -->
+      <section id="tab-attach" class="tab-pane">
+        <div class="pane-header session-toolbar">
+          <div>
+            <h2>첨부 문서 및 서명 배치</h2>
+            <p class="pane-desc">첨부 서식(내장 7종 + 직접 추가) 페이지 선택 및 서명·도장 배치 (A4 세로 인쇄)</p>
+          </div>
+          <div class="toolbar-actions">
+            <input type="file" id="input-add-attach-form" accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf" multiple style="display: none;">
+            <button type="button" id="btn-add-attach-form" class="btn btn-primary btn-sm no-print" title="이미지(PNG/JPG) 또는 PDF 서식 추가">+ 서식 추가</button>
+            <button type="button" id="btn-select-all-attach" class="btn btn-secondary btn-sm">전체 선택</button>
+            <button type="button" id="btn-deselect-all-attach" class="btn btn-secondary btn-sm">전체 해제</button>
+            <span id="attach-summary-badge" class="badge-warning">선택: 0 / 7장</span>
+          </div>
+        </div>
+
+        <div class="attach-workspace-grid">
+          <!-- 좌측 컬럼: 첨부 서식 카드 목록 (출력 포함 체크 및 편집 선택) -->
+          <div class="attach-list-column" id="attach-list-column">
+            <div class="column-header">
+              <h3 class="card-title" id="attach-list-title">첨부 문서 목록</h3>
+              <p class="card-desc">출력할 문서를 체크하고, 문서를 클릭하여 서명/도장을 배치하세요. (이미지/PDF 드래그 추가 지원)</p>
+            </div>
+            <div id="attach-cards-list" class="attach-cards-list">
+              <!-- JS에서 첨부 카드 동적 렌더링 -->
+            </div>
+            <div id="attach-restore-bar" class="attach-restore-bar no-print" style="display: none;">
+              <button type="button" id="btn-restore-hidden-attaches" class="btn btn-secondary btn-sm">숨긴 기본 서식 0개 복원</button>
+            </div>
+          </div>
+
+          <!-- NW-21: 첨부 목록 너비 조절 핸들 -->
+          <div class="col-resizer no-print" id="resizer-attach" data-var="--w-attach-list" data-target="attachList" data-side="left" data-default="340" data-min="240" data-max="600" title="첨부 목록 너비 조절 (더블클릭 시 초기화)"></div>
+
+          <!-- 우측 컬럼: 서명·도장 대형 배치 편집기 -->
+          <div class="attach-editor-column">
+            <div class="attach-editor-toolbar card">
+              <div class="editor-header-info">
+                <span class="editor-page-badge" id="editor-page-badge">1번 문서 편집 중</span>
+                <h3 class="editor-page-title" id="editor-page-title">신규채용자 면접부 · 개인정보 동의서</h3>
+              </div>
+              <div class="editor-actions-row">
+                <div class="stamp-quick-add-group">
+                  <span class="toolbar-label">도장 추가:</span>
+                  <button type="button" class="btn btn-sm btn-secondary btn-quick-stamp" data-slot="charge" title="설정의 담당 도장 추가">담당</button>
+                  <button type="button" class="btn btn-sm btn-secondary btn-quick-stamp" data-slot="safety" title="설정의 안전/보건 도장 추가">안전</button>
+                  <button type="button" class="btn btn-sm btn-secondary btn-quick-stamp" data-slot="director" title="설정의 소장 도장 추가">소장</button>
+                  <label class="btn btn-sm btn-primary btn-upload-overlay" title="새 서명/도장 이미지 파일 업로드">
+                    + 파일
+                    <input type="file" id="input-overlay-file" accept="image/*" style="display: none;">
+                  </label>
+                  <button type="button" id="btn-add-text-overlay" class="btn btn-sm btn-primary" title="글상자(텍스트) 추가">+ 글상자</button>
+                </div>
+                <div class="layout-preset-group no-print">
+                  <span class="toolbar-label">배치:</span>
+                  <button type="button" id="btn-save-layout-preset" class="btn btn-sm btn-secondary" title="현재 도장·글상자 배치를 프리셋으로 저장">💾 배치 저장</button>
+                  <button type="button" id="btn-load-layout-preset" class="btn btn-sm btn-secondary" title="저장된 배치 프리셋 불러오기">📂 배치 불러오기</button>
+                </div>
+                <div class="overlay-selected-controls is-idle" id="overlay-selected-controls">
+                  <button type="button" id="btn-duplicate-overlay" class="btn btn-sm btn-secondary" title="선택된 항목 복제">복제</button>
+                  <button type="button" id="btn-delete-overlay" class="btn btn-sm btn-danger-outline" title="선택된 항목 삭제">삭제</button>
+                  <label class="checkbox-label small-label" id="wrap-overlay-multiply" title="흰 배경 투명화 처리">
+                    <input type="checkbox" id="check-overlay-multiply" checked>
+                    <span>곱하기(투명화)</span>
+                  </label>
+                  <div class="overlay-rot-controls">
+                    <button type="button" id="btn-rot-ccw" class="btn btn-sm btn-secondary" title="반시계 90도 회전">⟲ 90°</button>
+                    <button type="button" id="btn-rot-cw" class="btn btn-sm btn-secondary" title="시계 90도 회전">⟳ 90°</button>
+                    <div class="rot-slider-wrap" title="미세 회전 (-45° ~ +45°)">
+                      <input type="range" id="slider-overlay-rot" min="-45" max="45" value="0" step="1" class="rot-slider">
+                      <span id="label-rot-val" class="rot-val-label">0°</span>
+                    </div>
+                    <button type="button" id="btn-rot-reset" class="btn btn-sm btn-secondary" title="회전 초기화 (0°)">초기화</button>
+                  </div>
+                </div>
+              </div>
+              <!-- NW-33 / NW-35: 글상자 전용 설정 줄 (글상자 선택 시에만 활성, idle 시 공간 유지) -->
+              <div class="text-overlay-controls is-idle no-print" id="text-overlay-controls">
+                <textarea id="input-overlay-text" class="text-overlay-textarea" rows="1" maxlength="200" placeholder="글상자 내용 입력 (최대 200자)"></textarea>
+                <div class="text-overlay-style-group">
+                  <div class="text-font-size-controls" title="글씨 크기 (시트 폭 대비 %)">
+                    <span class="toolbar-label">크기:</span>
+                    <button type="button" id="btn-text-font-dec" class="btn btn-sm btn-secondary" title="글씨 축소">−</button>
+                    <input type="range" id="slider-text-font-size" min="0.8" max="6.0" step="0.1" value="1.8" class="rot-slider">
+                    <button type="button" id="btn-text-font-inc" class="btn btn-sm btn-secondary" title="글씨 확대">+</button>
+                    <span id="label-text-font-size" class="rot-val-label">1.8%</span>
+                  </div>
+                  <div class="text-align-controls" role="group" aria-label="텍스트 정렬">
+                    <span class="toolbar-label">정렬:</span>
+                    <button type="button" class="btn btn-sm btn-secondary btn-text-align" data-align="left" title="왼쪽 정렬">좌</button>
+                    <button type="button" class="btn btn-sm btn-secondary btn-text-align" data-align="center" title="가운데 정렬">중</button>
+                    <button type="button" class="btn btn-sm btn-secondary btn-text-align" data-align="right" title="오른쪽 정렬">우</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 편집 캔버스 뷰포트 -->
+            <div class="attach-editor-viewport" id="attach-editor-viewport">
+              <div class="attach-editor-canvas" id="attach-editor-canvas">
+                <img id="attach-canvas-bg" class="attach-canvas-bg" alt="첨부 원본">
+                <div id="attach-canvas-overlays" class="attach-canvas-overlays"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 탭: 증빙 사진 (NW-6: 신분증·기초안전보건교육이수증 + NW-7 원근보정) -->
+      <section id="tab-evidence" class="tab-pane">
+        <div class="pane-header session-toolbar">
+          <div>
+            <h2>증빙 사진 첨부</h2>
+            <p class="pane-desc">신분증 및 기초안전보건교육이수증 증빙 사진을 A4 페이지에 정렬 배치합니다.</p>
+          </div>
+          <div class="toolbar-actions">
+            <label class="checkbox-label" title="인쇄 및 미리보기에 증빙 사진 페이지 포함">
+              <input type="checkbox" id="check-evidence-enable">
+              <strong>출력 포함</strong>
+            </label>
+            <span class="badge" id="evidence-summary-badge">0장 (0쪽)</span>
+          </div>
+        </div>
+
+        <div class="evidence-workspace-grid">
+          <!-- 좌측 컬럼: 사진 목록 및 업로드, 배치 옵션 -->
+          <div class="evidence-list-column">
+            <!-- 1. 한 페이지당 장수 설정 -->
+            <div class="card">
+              <h3 class="card-title">페이지당 사진 장수</h3>
+              <div class="radio-group evidence-per-page-group">
+                <label class="radio-label">
+                  <input type="radio" name="evidence-perPage" value="2"> 2장 (1×2)
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="evidence-perPage" value="4" checked> 4장 (2×2)
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="evidence-perPage" value="6"> 6장 (2×3)
+                </label>
+              </div>
+            </div>
+
+            <!-- 2. 사진 추가 및 썸네일 목록 -->
+            <div class="card">
+              <div class="column-header">
+                <h3 class="card-title">사진 목록</h3>
+                <label class="btn btn-sm btn-primary btn-upload-evidence">
+                  + 사진 추가
+                  <input type="file" id="input-evidence-files" accept="image/*" multiple style="display: none;">
+                </label>
+              </div>
+
+              <!-- 드래그 드롭 영역 -->
+              <div class="evidence-dropzone" id="evidence-dropzone">
+                <span>📁 사진 파일을 여기에 드래그하거나 [사진 추가]를 클릭하세요 (Ctrl+V 붙여넣기 가능)</span>
+              </div>
+
+              <!-- 사진 썸네일 그리드 -->
+              <div id="evidence-cards-list" class="evidence-cards-list">
+                <!-- JS에서 썸네일 카드 동적 렌더링 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- NW-21: 증빙 목록 너비 조절 핸들 -->
+          <div class="col-resizer no-print" id="resizer-evidence" data-var="--w-evidence-list" data-target="evidenceList" data-side="left" data-default="360" data-min="240" data-max="600" title="증빙 목록 너비 조절 (더블클릭 시 초기화)"></div>
+
+          <!-- 우측 컬럼: 선택된 사진 상세 편집기 (회전/확대/이동/자르기 + NW-7 원근보정) -->
+          <div class="evidence-editor-column">
+            <div class="evidence-editor-toolbar card" id="evidence-editor-toolbar">
+              <div class="editor-header-info">
+                <span class="editor-page-badge" id="evidence-item-badge">사진 선택 안 됨</span>
+                <span class="card-desc" id="evidence-item-desc">편집할 사진을 왼쪽 목록에서 선택하세요.</span>
+              </div>
+              <div class="evidence-editor-actions" id="evidence-editor-actions" style="display: none;">
+                <div class="editor-action-group">
+                  <span class="toolbar-label">회전:</span>
+                  <button type="button" id="btn-evidence-rot-ccw" class="btn btn-sm btn-secondary" title="반시계 90도 회전 ([)">⟲ 90°</button>
+                  <button type="button" id="btn-evidence-rot-cw" class="btn btn-sm btn-secondary" title="시계 90도 회전 (])">⟳ 90°</button>
+                  <span class="badge" id="label-evidence-rot">0°</span>
+                </div>
+                <div class="editor-action-group">
+                  <span class="toolbar-label">확대:</span>
+                  <input type="range" id="slider-evidence-zoom" min="1.0" max="5.0" step="0.05" value="1.0" class="zoom-slider">
+                  <span class="badge" id="label-evidence-zoom">1.0x</span>
+                  <button type="button" id="btn-evidence-reset-fit" class="btn btn-sm btn-secondary" title="맞춤 및 위치 초기화">맞춤 초기화</button>
+                </div>
+                <!-- NW-9: 가로/세로 비율 임의 늘이기 (50% ~ 200%) -->
+                <div class="editor-action-group">
+                  <span class="toolbar-label">가로 늘이기:</span>
+                  <input type="range" id="slider-evidence-sx" min="0.5" max="2.0" step="0.01" value="1.0" class="zoom-slider" title="더블클릭 시 100% 초기화">
+                  <span class="badge" id="label-evidence-sx">100%</span>
+                  <span class="toolbar-label" style="margin-left: 6px;">세로 늘이기:</span>
+                  <input type="range" id="slider-evidence-sy" min="0.5" max="2.0" step="0.01" value="1.0" class="zoom-slider" title="더블클릭 시 100% 초기화">
+                  <span class="badge" id="label-evidence-sy">100%</span>
+                  <button type="button" id="btn-evidence-reset-stretch" class="btn btn-sm btn-secondary" title="가로/세로 비율 초기화 (100%)">비율 초기화</button>
+                </div>
+                <div class="editor-action-group">
+                  <label class="checkbox-label small-label" title="칸을 꽉 채우기 (여백 없이 잘림)">
+                    <input type="checkbox" id="check-evidence-cover">
+                    <span>꽉 채우기</span>
+                  </label>
+                  <!-- NW-7: 모서리 지정 (원근 보정) 버튼 -->
+                  <button type="button" id="btn-evidence-perspective" class="btn btn-sm btn-secondary" title="4꼭지점 지정 원근 보정">📐 모서리 보정</button>
+                  <button type="button" id="btn-evidence-revert-original" class="btn btn-sm btn-danger-outline" style="display: none;" title="보정 전 원본으로 되돌리기">원본 복원</button>
+                </div>
+                <!-- NW-20: 전체 사진 일괄 맞춤/비율/회전 -->
+                <div class="editor-action-group" style="margin-top: 4px; border-top: 1px dashed #cbd5e1; padding-top: 4px;">
+                  <span class="toolbar-label">전체 사진:</span>
+                  <button type="button" id="btn-evidence-all-fit" class="btn btn-sm btn-secondary" title="등록된 모든 사진의 맞춤 및 위치 초기화">전체 맞춤 초기화</button>
+                  <button type="button" id="btn-evidence-all-stretch" class="btn btn-sm btn-secondary" title="등록된 모든 사진의 가로/세로 비율 초기화 (100%)">전체 비율 초기화</button>
+                  <button type="button" id="btn-evidence-all-rot-cw" class="btn btn-sm btn-secondary" title="등록된 모든 사진을 시계 방향으로 90도 회전">전체 시계 90°</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 편집 뷰포트 / 캔버스 -->
+            <div class="evidence-editor-viewport" id="evidence-editor-viewport">
+              <div class="evidence-editor-frame-container">
+                <div class="evidence-editor-frame" id="evidence-editor-frame">
+                  <img id="evidence-editor-img" class="evidence-editor-img" alt="편집 사진" draggable="false">
+                  <canvas id="perspective-preview-canvas" class="perspective-preview-canvas" style="display: none;"></canvas>
+                  <!-- NW-7 모서리 지정 오버레이 레이어 (모서리 보정 모드일 때만 활성) -->
+                  <div id="perspective-overlay" class="perspective-overlay" style="display: none;">
+                    <svg id="perspective-svg" class="perspective-svg"></svg>
+                    <div class="perspective-handle" data-corner="0" id="corner-0" title="1번: 좌상단">1</div>
+                    <div class="perspective-handle" data-corner="1" id="corner-1" title="2번: 우상단">2</div>
+                    <div class="perspective-handle" data-corner="2" id="corner-2" title="3번: 우하단">3</div>
+                    <div class="perspective-handle" data-corner="3" id="corner-3" title="4번: 좌하단">4</div>
+                    <canvas id="perspective-magnifier" class="perspective-magnifier" width="120" height="120" style="display: none;"></canvas>
+                  </div>
+                </div>
+              </div>
+              <p class="editor-hint" id="evidence-editor-hint">💡 마우스 드래그로 위치 이동(자르기), 마우스 휠로 확대/축소 가능합니다.</p>
+              <!-- NW-7 보정 컨트롤 바 (모서리 보정 모드일 때 표시) -->
+              <div id="perspective-controls" class="perspective-controls card" style="display: none;">
+                <div class="perspective-controls-row">
+                  <span class="perspective-hint-text">1:좌상, 2:우상, 3:우하, 4:좌하 (방향키 1px / Shift 10px 이동)</span>
+                  <label class="checkbox-label small-label">
+                    <input type="checkbox" id="check-perspective-id-ratio">
+                    <span>신분증 표준비율 (85.6:54)</span>
+                  </label>
+                  <button type="button" id="btn-preview-perspective" class="btn btn-sm btn-secondary">결과 미리보기</button>
+                  <button type="button" id="btn-apply-perspective" class="btn btn-sm btn-primary">보정 적용</button>
+                  <button type="button" id="btn-cancel-perspective" class="btn btn-sm btn-secondary">취소</button>
+                </div>
+                <div id="perspective-validation-msg" class="msg-text msg-error" style="display: none; font-size: 8pt; margin-top: 4px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================================================
+           탭 4: 교안 자료 (NW-10: 특별교육 공종 교안 PDF 관리)
+           ========================================================================== -->
+      <section id="tab-lessons" class="tab-pane">
+        <div class="pane-header session-toolbar">
+          <div>
+            <h2>교안 자료 관리</h2>
+            <p class="pane-desc">특별안전보건교육 공종별 교안 PDF를 등록하고 관리합니다. (A4 세로 출력)</p>
+          </div>
+          <div class="toolbar-actions">
+            <input type="file" id="input-lesson-pdf" accept=".pdf,application/pdf" style="display: none;">
+            <button type="button" id="btn-add-lesson-pdf" class="btn btn-primary btn-sm">+ 교안 PDF 추가</button>
+          </div>
+        </div>
+
+        <div class="lessons-workspace-grid">
+          <!-- 좌측: 교안 카드 목록 -->
+          <div class="lessons-sidebar-col card">
+            <div class="lessons-sidebar-header">
+              <h3 class="card-title" style="margin: 0;">등록된 교안 목록</h3>
+              <span id="lessons-total-count" class="badge">0개</span>
+            </div>
+            <div id="lessons-dropzone" class="lessons-dropzone" title="PDF 파일을 여기로 끌어다 놓으세요">
+              <span class="dropzone-icon">📄</span>
+              <span class="dropzone-text">PDF 파일을 드래그하거나 [교안 PDF 추가]를 클릭하세요</span>
+            </div>
+            <div id="lessons-cards-list" class="lessons-cards-list">
+              <!-- JS 동적 교안 목록 렌더링 -->
+            </div>
+          </div>
+
+          <!-- NW-21: 교안 목록 너비 조절 핸들 -->
+          <div class="col-resizer no-print" id="resizer-lessons" data-var="--w-lessons-list" data-target="lessonsList" data-side="left" data-default="340" data-min="240" data-max="600" title="교안 목록 너비 조절 (더블클릭 시 초기화)"></div>
+
+          <!-- 우측: 선택된 교안 상세 편집 및 페이지 썸네일 그리드 -->
+          <div class="lessons-detail-col card">
+            <div id="lesson-detail-empty" class="empty-hint" style="padding: 60px 20px; text-align: center;">
+              왼쪽 목록에서 교안을 선택하거나 새 PDF를 추가하세요.
+            </div>
+            <div id="lesson-detail-box" style="display: none;">
+              <!-- 교안 기본 정보 및 액션 -->
+              <div class="lesson-meta-bar">
+                <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                  <label for="input-lesson-title">교안 명칭</label>
+                  <input type="text" id="input-lesson-title" class="form-control" placeholder="교안 이름 입력">
+                </div>
+                <div class="lesson-meta-actions">
+                  <input type="file" id="input-replace-lesson-pdf" accept=".pdf,application/pdf" style="display: none;">
+                  <button type="button" id="btn-replace-lesson-pdf" class="btn btn-secondary btn-sm" title="기존 정보(연결 공종)는 유지하고 페이지만 새 PDF로 교체">📄 PDF 교체</button>
+                  <button type="button" id="btn-delete-lesson" class="btn btn-danger btn-sm" title="교안 삭제 및 이미지 자산 정리">🗑️ 교안 삭제</button>
+                </div>
+              </div>
+
+              <!-- 연결 공종 선택 영역 -->
+              <div class="lesson-works-box">
+                <div class="lesson-works-header">
+                  <label class="group-label">🔗 연결 공종 선택 (특별교육 40종 중 선택된 공종에 이 교안이 자동 제안됨)</label>
+                  <input type="text" id="input-lesson-works-search" class="special-works-search-input" placeholder="🔍 공종 검색 (예: 비계, 26, 용접)..." style="max-width: 260px;">
+                </div>
+                <div id="lesson-works-selector" class="lesson-works-selector">
+                  <!-- 40개 공종 체크박스 그리드 -->
+                </div>
+              </div>
+
+              <!-- 페이지 썸네일 및 출력 포함 설정 -->
+              <div class="lesson-pages-section">
+                <div class="lesson-pages-header">
+                  <h4 style="margin: 0;">출력 페이지 설정 (<span id="lesson-pages-count">0/0</span>쪽 포함)</h4>
+                  <div class="lesson-pages-batch-actions">
+                    <button type="button" id="btn-lesson-select-all" class="btn btn-secondary btn-xs">전체 포함</button>
+                    <button type="button" id="btn-lesson-unselect-all" class="btn btn-secondary btn-xs">전체 제외</button>
+                    <button type="button" id="btn-lesson-exclude-first" class="btn btn-secondary btn-xs" title="1쪽은 기존 갑지와 유사하므로 제외">첫 페이지만 제외</button>
+                    <input type="text" id="input-lesson-page-range" placeholder="예: 3-12, 15" size="12">
+                    <button type="button" id="btn-lesson-range-include" class="btn btn-secondary btn-xs">범위 포함</button>
+                    <button type="button" id="btn-lesson-range-exclude" class="btn btn-secondary btn-xs">범위 제외</button>
+                    <span id="lesson-range-msg" class="hint" style="margin-left: 4px; font-size: 11px; color: #dc2626;"></span>
+                  </div>
+                </div>
+                <div id="lesson-pages-grid" class="lesson-pages-grid">
+                  <!-- 각 페이지 썸네일 카드 동적 렌더링 -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 탭: 설정 -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="pane-header">
+          <h2>기본 설정 및 결재란 등록</h2>
+          <p class="pane-desc">현장 기본 정보와 결재란 도장/서명 이미지를 관리합니다.</p>
+        </div>
+
+        <form id="settings-form" class="settings-grid">
+          <div class="card settings-card">
+            <h3 class="card-title">현장 기본 정보</h3>
+            <div class="form-group">
+              <label for="setting-siteName">공사(현장)명</label>
+              <input type="text" id="setting-siteName" required placeholder="예: OO 건설현장 공사">
+            </div>
+            <div class="form-group">
+              <label for="setting-contractor">시공사명</label>
+              <input type="text" id="setting-contractor" required placeholder="예: ㈜바람종합건설">
+            </div>
+            <div class="form-group">
+              <label for="setting-educator">교육실시자</label>
+              <input type="text" id="setting-educator" required placeholder="예: 안전관리자 : 강민호">
+            </div>
+            <div class="form-group">
+              <label for="setting-defaultPlace">기본 교육장소</label>
+              <input type="text" id="setting-defaultPlace" required placeholder="예: 안전교육장">
+            </div>
+            <div class="form-actions">
+              <button type="submit" id="btn-save-settings" class="btn btn-primary">설정 저장</button>
+              <span id="settings-save-msg" class="msg-text"></span>
+            </div>
+          </div>
+
+          <div class="card stamps-card">
+            <h3 class="card-title">결재란 도장 / 서명 이미지 (3칸 고정)</h3>
+            <p class="card-desc">등록된 이미지는 영구 저장되며 갑지 및 첨부 결재란에 자동 적용됩니다.</p>
+
+            <div class="stamp-slots-container">
+              <!-- 슬롯 1: 담당 -->
+              <div class="stamp-slot" data-slot="charge">
+                <div class="slot-header">담당</div>
+                <div class="slot-preview" id="preview-charge">
+                  <span class="empty-hint">미등록</span>
+                </div>
+                <div class="slot-controls">
+                  <label class="btn btn-sm btn-upload">
+                    선택
+                    <input type="file" accept="image/*" class="file-input-stamp" data-slot="charge">
+                  </label>
+                  <button type="button" class="btn btn-sm btn-delete btn-delete-stamp" data-slot="charge">삭제</button>
+                </div>
+              </div>
+
+              <!-- 슬롯 2: 안전/보건 -->
+              <div class="stamp-slot" data-slot="safety">
+                <div class="slot-header">안전/보건</div>
+                <div class="slot-preview" id="preview-safety">
+                  <span class="empty-hint">미등록</span>
+                </div>
+                <div class="slot-controls">
+                  <label class="btn btn-sm btn-upload">
+                    선택
+                    <input type="file" accept="image/*" class="file-input-stamp" data-slot="safety">
+                  </label>
+                  <button type="button" class="btn btn-sm btn-delete btn-delete-stamp" data-slot="safety">삭제</button>
+                </div>
+              </div>
+
+              <!-- 슬롯 3: 소장 -->
+              <div class="stamp-slot" data-slot="director">
+                <div class="slot-header">소장</div>
+                <div class="slot-preview" id="preview-director">
+                  <span class="empty-hint">미등록</span>
+                </div>
+                <div class="slot-controls">
+                  <label class="btn btn-sm btn-upload">
+                    선택
+                    <input type="file" accept="image/*" class="file-input-stamp" data-slot="director">
+                  </label>
+                  <button type="button" class="btn btn-sm btn-delete btn-delete-stamp" data-slot="director">삭제</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- NW-17: 데이터 백업 및 복원 관리 카드 -->
+          <div class="card settings-card backup-card" style="grid-column: 1 / -1;">
+            <h3 class="card-title">데이터 백업 및 복원 관리</h3>
+            <p class="card-desc" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: -6px; margin-bottom: 12px;">
+              교육 세션 데이터(state.json)와 사진·교안 이미지(images)를 로컬 폴더에 백업하거나 이전 시점으로 복원합니다.
+            </p>
+            <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+              <input type="checkbox" id="check-auto-backup" checked style="width: auto; cursor: pointer;">
+              <label for="check-auto-backup" style="margin-bottom: 0; cursor: pointer; font-weight: normal;">
+                앱 실행 시 하루 1회 자동 백업 (마지막 백업 후 24시간 경과 시 백그라운드 수행)
+              </label>
+            </div>
+            <div class="form-group">
+              <label for="setting-backupDir">백업 저장 폴더 경로</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="text" id="setting-backupDir" placeholder="기본값: 문서/안전교육출력기_백업" style="flex: 1;">
+              </div>
+              <small class="field-hint" style="color: var(--text-muted); font-size: 0.8rem; display: block; margin-top: 4px;">
+                비워두면 시스템 '문서\안전교육출력기_백업' 폴더에 자동 저장됩니다. (최근 14회분 자동 보관 정책)
+              </small>
+            </div>
+            <div class="backup-action-bar" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 10px 14px; background: var(--bg-surface-alt, #f8fafc); border: 1px solid var(--border-color); border-radius: 6px;">
+              <div>
+                <span style="font-size: 0.85rem; color: var(--text-secondary);">마지막 백업 시각: </span>
+                <strong id="label-last-backup-time" style="font-size: 0.85rem; color: var(--text-main);">기록 없음</strong>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span id="backup-status-msg" style="font-size: 0.85rem; color: var(--text-secondary); display: none;"></span>
+                <button type="button" id="btn-backup-now" class="btn btn-secondary btn-sm">지금 백업</button>
+              </div>
+            </div>
+
+            <div class="backup-list-section" style="margin-top: 16px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <h4 style="font-size: 0.9rem; font-weight: 600; margin: 0;">보관된 백업 목록 (최근 14회)</h4>
+                <button type="button" id="btn-refresh-backups" class="btn btn-tool" title="목록 새로고침">🔄 새로고침</button>
+              </div>
+              <div id="backup-list-container" class="backup-list-container">
+                <p class="empty-hint" style="text-align: center; padding: 16px; color: var(--text-muted);">보관된 백업이 없습니다.</p>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <!-- NW-29/NW-31: 설정 탭 하단 후원 안내 (상세가이드는 모달로 이동) -->
+        <div class="settings-extra-grid">
+          <div class="card settings-card" id="card-support-info">
+            <h3 class="card-title">☕ 후원 안내</h3>
+            <div id="support-info-content"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- NW-21: 미리보기 패널 너비 조절 핸들 -->
+    <div class="col-resizer no-print" id="resizer-preview" data-var="--w-preview" data-target="preview" data-side="right" data-default="580" data-min="360" data-max="900" title="미리보기 패널 너비 조절 (더블클릭 시 초기화)"></div>
+
+    <!-- 우측 A4 실시간 미리보기 패널 (인쇄 시 이 영역만 인쇄됨) -->
+    <aside class="preview-panel">
+      <div class="preview-panel-header no-print">
+        <div class="preview-header-left">
+          <h3>A4 실시간 미리보기</h3>
+          <span id="preview-page-counter" class="preview-scale-tag">1 / 2 쪽</span>
+        </div>
+        <div class="preview-header-controls">
+          <button type="button" id="btn-scale-fit" class="btn-tool" title="화면 너비 맞춤">맞춤</button>
+          <button type="button" id="btn-scale-100" class="btn-tool" title="100% 크기">100%</button>
+          <button type="button" id="btn-quick-print" class="btn btn-sm btn-primary">🖨️ 인쇄 <span id="preflight-badge-2" class="preflight-badge" style="display: none;"></span></button>
+        </div>
+      </div>
+
+      <div class="preview-viewport" id="preview-viewport">
+        <!-- 인쇄/미리보기 컨테이너: 1쪽(갑지) + 2쪽(MSDS 갑지) -->
+        <div id="print-container" class="print-container">
+          <!-- 1쪽: 본 갑지 -->
+          <div class="a4-sheet" id="sheet-main">
+            <!-- JS에서 gapji 양식 렌더링 -->
+          </div>
+
+          <!-- 2쪽: MSDS 동반 갑지 (includeMsds일 때 표시) -->
+          <div class="a4-sheet" id="sheet-msds">
+            <!-- JS에서 msds 양식 렌더링 -->
+          </div>
+
+          <!-- NW-10: 교안 자료 시트들 (특별교육 공종 교안 PDF A4) -->
+          <div id="sheets-lesson-container" class="sheets-lesson-container">
+            <!-- JS에서 선택된 교안 시트 렌더링 -->
+          </div>
+
+          <!-- 3쪽 이후: 선택된 첨부 시트들 (NW-3: A4 세로 미리보기 및 인쇄 연동) -->
+          <div id="sheets-attach-container" class="sheets-attach-container">
+            <!-- JS에서 선택된 첨부 시트 렌더링 -->
+          </div>
+
+          <!-- 증빙 사진 시트들 (NW-6: 신분증·기초안전보건교육이수증 A4) -->
+          <div id="sheets-evidence-container" class="sheets-evidence-container">
+            <!-- JS에서 증빙 사진 시트 렌더링 -->
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- NW-10: PDF 가져오기 설정 모달 -->
+  <div id="modal-lesson-import" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">📚 교안 PDF 가져오기</h3>
+        <button type="button" id="btn-close-import-modal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="import-lesson-title">교안 명칭</label>
+          <input type="text" id="import-lesson-title" class="form-control" style="width: 100%;">
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="check-import-exclude-first" checked>
+            <strong>첫 페이지 제외 (기존 갑지 양식과 중복 방지 - 기본 권장)</strong>
+          </label>
+          <span class="field-help" style="display: block; margin-left: 24px; color: var(--text-muted, #64748b); font-size: 8.5pt;">첫 페이지가 표지/갑지인 경우 출력에서 자동 제외합니다. (추후 개별 포함 가능)</span>
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="check-import-rotate-landscape">
+            <span>가로 방향 페이지 90° 회전하여 세로 맞춤</span>
+          </label>
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+          <label>초기 연결 공종 선택 (나중에도 변경 가능)</label>
+          <div id="import-works-list" style="max-height: 140px; overflow-y: auto; border: 1px solid var(--border-color); padding: 8px; border-radius: 4px; background: var(--bg-input, #fff);">
+            <!-- 40종 중 선택 (비계 26 기본 안내/선택) -->
+          </div>
+        </div>
+        <div id="import-progress-box" style="display: none; margin-top: 12px; padding: 10px; background: var(--bg-surface-alt, #f0f4f8); border-radius: 4px;">
+          <div id="import-progress-text" style="font-size: 13px; font-weight: bold; margin-bottom: 6px; color: var(--primary, #004098);">PDF 변환 준비 중...</div>
+          <div style="background: var(--theme-border, #e2e8f0); height: 8px; border-radius: 4px; overflow: hidden;">
+            <div id="import-progress-bar" style="background: var(--primary, #004098); width: 0%; height: 100%; transition: width 0.2s;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+        <button type="button" id="btn-cancel-import" class="btn btn-secondary">취소</button>
+        <button type="button" id="btn-confirm-import" class="btn btn-primary">가져오기 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-10: 큰 미리보기 모달 (라이트박스) -->
+  <div id="modal-lesson-preview" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog" style="max-width: 800px; width: 90vw;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="preview-modal-title">교안 페이지 미리보기</h3>
+        <button type="button" id="btn-close-preview-modal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align: center; max-height: 80vh; overflow-y: auto; background: #334155; padding: 20px; border-radius: 4px;">
+        <img id="preview-modal-img" src="" alt="페이지 크게 보기" style="max-width: 100%; max-height: 75vh; box-shadow: 0 4px 16px rgba(0,0,0,0.5); background: #fff; display: inline-block;">
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-16: 인쇄 전 점검 모달 (빈 서류 출력 방지) -->
+  <div id="modal-preflight-check" class="modal-overlay no-print" style="display: none;">
+    <div class="modal-dialog preflight-dialog" style="max-width: 520px; width: 90vw;">
+      <div class="modal-header">
+        <h3 class="modal-title">⚠️ 인쇄 전 점검 안내</h3>
+        <button type="button" id="btn-close-preflight-modal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="preflight-intro" style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
+          누락되거나 확인이 필요한 항목이 있습니다.<br>항목을 클릭하여 수정하시거나, [그래도 인쇄]로 바로 출력하실 수 있습니다.
+        </p>
+        <ul id="preflight-issues-list" class="preflight-issues-list">
+          <!-- JS에서 동적 주입 -->
+        </ul>
+      </div>
+      <div class="modal-footer preflight-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+        <button type="button" id="btn-preflight-cancel" class="btn btn-secondary">취소 (수정하기)</button>
+        <button type="button" id="btn-preflight-proceed" class="btn btn-warning" style="background-color: #f59e0b; color: #ffffff; border-color: #d97706;">그래도 인쇄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-25: PDF 저장 안내 모달 -->
+  <div id="modal-pdf-guide" class="modal-overlay no-print" style="display: none;">
+    <div class="modal-dialog" style="max-width: 460px; width: 90vw;">
+      <div class="modal-header">
+        <h3 class="modal-title">📄 PDF로 저장 안내</h3>
+        <button type="button" id="btn-close-pdf-guide" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.9rem; line-height: 1.6; color: var(--text-main); margin-bottom: 12px;">
+          인쇄 창이 열리면 <strong>'대상(프린터)'</strong>에서 <strong>PDF로 저장</strong>(또는 Microsoft Print to PDF)을 선택하고 저장하세요.
+        </p>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+          파일 이름은 <strong id="pdf-guide-filename" style="color: var(--primary);">안전교육.pdf</strong> 로 미리 입력됩니다.
+        </p>
+        <label class="checkbox-label" style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer;">
+          <input type="checkbox" id="check-hide-pdf-guide">
+          <span>다시 보지 않기</span>
+        </label>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+        <button type="button" id="btn-pdf-guide-cancel" class="btn btn-secondary">취소</button>
+        <button type="button" id="btn-pdf-guide-open" class="btn btn-primary">열기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-17: 백업 복원 확인 모달 -->
+  <div id="modal-restore-confirm" class="modal-overlay no-print" style="display: none;">
+    <div class="modal-dialog" style="max-width: 480px; width: 90vw;">
+      <div class="modal-header">
+        <h3 class="modal-title">⚠️ 백업 데이터 복원 확인</h3>
+        <button type="button" id="btn-close-restore-modal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.95rem; color: var(--text-main); margin-bottom: 12px; line-height: 1.5;">
+          선택한 백업(<strong id="restore-target-name"></strong>)으로 데이터를 복원하시겠습니까?
+        </p>
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 12px; margin-bottom: 12px;">
+          <p style="font-size: 0.85rem; color: #b91c1c; margin: 0 0 6px 0; font-weight: 600;">
+            안전 안내
+          </p>
+          <p style="font-size: 0.82rem; color: #7f1d1d; margin: 0; line-height: 1.4;">
+            • 복원 직전 현재 상태가 백업 폴더 내 <code>pre_restore_*</code> 로 자동 보관됩니다.<br>
+            • 복원이 완료되면 데이터 무결성을 위해 애플리케이션이 자동으로 새로고침됩니다.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+        <button type="button" id="btn-cancel-restore" class="btn btn-secondary">취소</button>
+        <button type="button" id="btn-confirm-restore" class="btn btn-danger" style="background-color: #dc2626; color: #ffffff;">복원 진행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-31: 프로그램 가이드 모달 -->
+  <div id="modal-guide" class="modal-overlay no-print" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-guide-title">
+    <div class="modal-dialog guide-modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-guide-title">📖 프로그램 가이드</h3>
+        <button type="button" id="btn-close-guide-modal" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body guide-modal-body">
+        <p class="card-desc" style="margin-top: 0;">각 항목을 클릭해 Minos SafeFlow의 주요 기능과 사용법을 확인하세요.</p>
+        <div class="guide-accordion-list">
+          <details class="guide-item">
+            <summary>1. 시작하기 (교육 회차 · 세션 관리)</summary>
+            <div class="guide-item-body">
+              <p>교육 1회차는 1개의 세션으로 저장됩니다. 갑지 작성 탭 상단의 드롭다운에서 회차를 전환하고, <strong>+ 새 교육</strong>, <strong>복제</strong>, <strong>삭제</strong> 버튼으로 관리할 수 있습니다. 회차 이름을 비워 두면 날짜와 교육종류 기준으로 자동 이름이 부여되며, 같은 날 여러 회차를 만들면 <code>· 1회차</code>, <code>· 2회차</code> 순으로 자동 구분됩니다.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>2. 갑지 작성 (신규채용 · 특별교육 · MSDS · 현장사진)</summary>
+            <div class="guide-item-body">
+              <p>교육종류(신규채용자교육 / 위험작업 특별교육)를 선택하고, 특별교육일 때는 검색창과 체크목록으로 해당 공종(40종)을 선택합니다. 현장사진 2장은 드래그앤드롭·파일 선택 외에도 <strong>갑지 작성</strong> 탭에서 <code>Ctrl+V</code>로 바로 붙여넣을 수 있습니다(다른 탭에서는 동작하지 않습니다).</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>3. 첨부 · 서명 (내장 7종 + 직접 추가 및 도장 배치)</summary>
+            <div class="guide-item-body">
+              <p><strong>첨부 · 서명</strong> 탭 좌측 카드에서 <strong>출력 포함</strong>을 체크한 서식만 인쇄 묶음에 포함되며, <strong>+ 서식 추가</strong>로 이미지/PDF 서식을 추가하거나 카드를 숨김·삭제할 수 있습니다. 편집기 상단에서 결재란/도장 또는 <strong>+ 글상자</strong>를 추가해 위치·크기·회전을 조정한 뒤 <strong>💾 배치 저장</strong>으로 저장하고, 다른 회차에서 <strong>📂 배치 불러오기</strong>로 적용하거나 <strong>기본으로</strong> 지정해 <strong>+ 새 교육</strong> 시 자동 적용할 수 있습니다(프리셋은 세션 파일 <code>.nwsession</code>에는 포함되지 않습니다).</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>4. 증빙 사진 (편집 · 모서리 보정 · 일괄 조작)</summary>
+            <div class="guide-item-body">
+              <p><strong>증빙 사진</strong> 탭에서 파일 선택·드래그앤드롭 또는 <code>Ctrl+V</code> 붙여넣기로 신분증·이수증 사진을 등록합니다. 개별 사진은 <strong>⟲ 90°</strong>, <strong>⟳ 90°</strong>, <strong>맞춤 초기화</strong>, <strong>비율 초기화</strong>, <strong>📐 모서리 보정</strong>으로 보정하며, 여러 장을 한 번에 정리할 때는 <strong>전체 맞춤 초기화</strong>, <strong>전체 비율 초기화</strong>, <strong>전체 시계 90°</strong> 버튼을 사용하세요.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>5. 교안 자료 (특별교육 공종 PDF)</summary>
+            <div class="guide-item-body">
+              <p><strong>교안 자료</strong> 탭에서 <strong>+ 교안 PDF 추가</strong> 또는 드래그앤드롭으로 PDF를 등록합니다. 가져오기 시 첫 페이지 제외·가로 페이지 90° 회전·연결 공종을 지정할 수 있으며, 등록 후 쪽별 <strong>출력 포함</strong> 체크와 쪽 범위 일괄 포함/제외 기능을 지원합니다.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>6. 인쇄 · PDF 저장 (인쇄 전 점검)</summary>
+            <div class="guide-item-body">
+              <p>상단 <strong>🖨️ A4 인쇄 / PDF</strong> 또는 우측 미리보기 패널의 <strong>🖨️ 인쇄</strong>를 누르면 누락 항목이 있을 때 인쇄 전 점검 창이 먼저 안내됩니다. PDF 파일로 보관하려면 <strong>📄 PDF로 저장</strong>을 누르면 <code>날짜_현장명_교육종류.pdf</code> 파일명이 자동 제안됩니다.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>7. 세션 저장 · 불러오기 (.nwsession)</summary>
+            <div class="guide-item-body">
+              <p><strong>💾 세션 저장</strong>을 누르면 현재 회차의 입력 내용·현장사진·첨부 서명·증빙·연결 교안까지 단일 <code>.nwsession</code> 파일로 내보냅니다. 다른 PC나 동료에게 전달해 <strong>📂 불러오기</strong>로 열면 기존 회차를 덮어쓰지 않고 새 회차로 추가됩니다.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>8. 데이터 백업 및 복원</summary>
+            <div class="guide-item-body">
+              <p><strong>설정</strong> 탭의 <strong>데이터 백업 및 복원 관리</strong>에서 앱 실행 시 24시간 주기 자동 백업과 <strong>지금 백업</strong>을 지원하며 최근 14회분을 보관합니다. 이전 시점으로 <strong>복원</strong>하면 복원 직전 상태가 <code>pre_restore_*</code> 폴더로 먼저 안전 보관됩니다.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>9. 화면 배율 · 패널 너비 · 다크 모드</summary>
+            <div class="guide-item-body">
+              <p>좌측 사이드바 하단의 <strong>−</strong> / <strong>100%</strong> / <strong>+</strong> 버튼(또는 <code>Ctrl + +</code>, <code>Ctrl + -</code>, <code>Ctrl + 0</code>, <code>Ctrl + 휠</code>)으로 80%~150% 배율을 조절하고, 테마 버튼(☀️/🌙/🖥️)으로 라이트/다크/시스템 모드를 전환할 수 있습니다. 각 영역 사이의 경계선을 드래그해 패널 너비를 조절하고 더블클릭으로 초기화할 수 있습니다.</p>
+            </div>
+          </details>
+          <details class="guide-item">
+            <summary>10. 자주 묻는 질문 / 문제 해결</summary>
+            <div class="guide-item-body">
+              <p>① 인쇄 시 빨간 원이나 색상이 빠진다면 인쇄 대화상자에서 '배경 그래픽' 옵션을 켜 주세요.<br>② 증빙 사진 탭에서 붙여넣은 사진은 증빙 목록에만 들어가며 갑지 현장사진에는 들어가지 않습니다.<br>③ 프로그램 표시 이름이 <strong>Minos SafeFlow</strong>로 바뀌어도 기존 데이터 폴더는 그대로 유지됩니다.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-34: 배치 프리셋 저장 모달 -->
+  <div id="modal-layout-preset-save" class="modal-overlay no-print" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-preset-save-title">
+    <div class="modal-dialog" style="max-width: 440px; width: 92vw;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-preset-save-title">💾 첨부 배치 저장</h3>
+        <button type="button" id="btn-close-preset-save" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="input-layout-preset-name">배치 이름 (최대 60자)</label>
+          <input type="text" id="input-layout-preset-name" class="form-control" maxlength="60" placeholder="예: 기본 결재 배치">
+        </div>
+        <label class="checkbox-label" style="display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer;">
+          <input type="checkbox" id="check-save-preset-selected" checked>
+          <span>출력 포함 서식 선택도 함께 저장</span>
+        </label>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+        <button type="button" id="btn-cancel-preset-save" class="btn btn-secondary">취소</button>
+        <button type="button" id="btn-confirm-preset-save" class="btn btn-primary">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-34: 배치 프리셋 불러오기 모달 -->
+  <div id="modal-layout-preset-load" class="modal-overlay no-print" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-preset-load-title">
+    <div class="modal-dialog" style="max-width: 620px; width: 94vw; max-height: 82vh; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-preset-load-title">📂 첨부 배치 불러오기</h3>
+        <button type="button" id="btn-close-preset-load" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body" style="overflow-y: auto; flex: 1;">
+        <div class="preset-apply-mode-bar">
+          <span class="toolbar-label">적용 방식:</span>
+          <label class="radio-label"><input type="radio" name="preset-apply-mode" value="replace" checked> 현재 회차 배치를 대체</label>
+          <label class="radio-label"><input type="radio" name="preset-apply-mode" value="append"> 기존 배치에 추가</label>
+        </div>
+        <div id="layout-preset-list" class="preset-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-29: 우측 하단 후원 및 문의 버튼 + 팝오버 -->
+  <div id="support-fab-wrap" class="no-print">
+    <div id="support-popover" class="support-popover" role="dialog" aria-label="후원 및 문의 안내">
+      <div class="support-popover-header">
+        <span class="support-popover-title">☕ 후원 및 문의</span>
+        <button type="button" id="btn-support-popover-close" class="support-popover-close" aria-label="닫기">&times;</button>
+      </div>
+      <div id="support-popover-content"></div>
+    </div>
+    <button type="button" id="btn-support-fab" aria-expanded="false" aria-controls="support-popover">
+      <span>☕</span>
+      <span>후원 및 문의</span>
+    </button>
+  </div>
+
+  <script src="support-info.js"></script>
+  <script src="branding.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

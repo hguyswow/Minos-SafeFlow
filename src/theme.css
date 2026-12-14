@@ -1,0 +1,1244 @@
+/* ==========================================================================
+   NW-27: Modern Design System & Dark Mode (src/theme.css)
+   - Screen only (@media screen): Zero impact on @media print and A4 sheets
+   - Palette: Sophisticated Slate & Indigo Accent
+   - 3-State Theme: Light / Dark / System
+   ========================================================================== */
+
+@media screen {
+  /* --------------------------------------------------------------------------
+     1. Design Tokens (Light default)
+     -------------------------------------------------------------------------- */
+  :root,
+  html[data-theme="light"],
+  [data-theme="light"] {
+    --theme-bg-app: #f8fafc;
+    --theme-bg-surface: #ffffff;
+    --theme-bg-subtle: #f1f5f9;
+    --theme-bg-sidebar: #0f172a;
+    --theme-bg-sidebar-hover: #1e293b;
+    --theme-bg-input: #ffffff;
+
+    --theme-text-main: #0f172a;
+    --theme-text-secondary: #334155;
+    --theme-text-muted: #64748b;
+    --theme-text-on-dark: #f8fafc;
+    --theme-text-on-primary: #ffffff;
+
+    --theme-border: #e2e8f0;
+    --theme-border-strong: #cbd5e1;
+    --theme-border-subtle: #f1f5f9;
+
+    --theme-primary: #4f46e5;
+    --theme-primary-hover: #4338ca;
+    --theme-primary-light: #eef2ff;
+    --theme-primary-focus: rgba(79, 70, 229, 0.35);
+
+    --theme-danger: #ef4444;
+    --theme-danger-hover: #dc2626;
+    --theme-danger-light: #fef2f2;
+
+    --theme-warning: #d97706;
+    --theme-warning-hover: #b45309;
+    --theme-warning-light: #fef3c7;
+
+    --theme-success: #059669;
+    --theme-success-hover: #047857;
+    --theme-success-light: #ecfdf5;
+
+    --theme-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --theme-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.04);
+    --theme-shadow-lg: 0 12px 24px -4px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.06);
+
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --r-full: 9999px;
+
+    --theme-transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* style.css 호환 변수 재정의 */
+    --bg-primary: var(--theme-bg-app);
+    --bg-surface: var(--theme-bg-surface);
+    --bg-surface-alt: var(--theme-bg-subtle);
+    --bg-input: var(--theme-bg-input);
+    --bg-sidebar: var(--theme-bg-sidebar);
+    --text-main: var(--theme-text-main);
+    --text-secondary: var(--theme-text-secondary);
+    --text-muted: var(--theme-text-muted);
+    --border-color: var(--theme-border);
+    --primary: var(--theme-primary);
+    --primary-hover: var(--theme-primary-hover);
+  }
+
+  /* --------------------------------------------------------------------------
+     2. Design Tokens (Dark Mode)
+     -------------------------------------------------------------------------- */
+  :root[data-theme="dark"],
+  html[data-theme="dark"],
+  [data-theme="dark"] {
+    --theme-bg-app: #0b0f19;
+    --theme-bg-surface: #111827;
+    --theme-bg-subtle: #1e293b;
+    --theme-bg-sidebar: #070a12;
+    --theme-bg-sidebar-hover: #1e293b;
+    --theme-bg-input: #1f2937;
+
+    --theme-text-main: #f9fafb;
+    --theme-text-secondary: #e5e7eb;
+    --theme-text-muted: #9ca3af;
+    --theme-text-on-dark: #f9fafb;
+    --theme-text-on-primary: #ffffff;
+
+    --theme-border: #374151;
+    --theme-border-strong: #4b5563;
+    --theme-border-subtle: #1f2937;
+
+    --theme-primary: #4f46e5;
+    --theme-primary-hover: #6366f1;
+    --theme-primary-light: #312e81;
+    --theme-primary-focus: rgba(79, 70, 229, 0.45);
+
+    --theme-danger: #f87171;
+    --theme-danger-hover: #ef4444;
+    --theme-danger-light: #450a0a;
+
+    --theme-warning: #fbbf24;
+    --theme-warning-hover: #f59e0b;
+    --theme-warning-light: #451a03;
+
+    --theme-success: #34d399;
+    --theme-success-hover: #10b981;
+    --theme-success-light: #064e3b;
+
+    --theme-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --theme-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
+    --theme-shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.7);
+
+    /* style.css 호환 변수 재정의 */
+    --bg-primary: var(--theme-bg-app);
+    --bg-surface: var(--theme-bg-surface);
+    --bg-surface-alt: var(--theme-bg-subtle);
+    --bg-input: var(--theme-bg-input);
+    --bg-sidebar: var(--theme-bg-sidebar);
+    --text-main: var(--theme-text-main);
+    --text-secondary: var(--theme-text-secondary);
+    --text-muted: var(--theme-text-muted);
+    --border-color: var(--theme-border);
+    --primary: var(--theme-primary);
+    --primary-hover: var(--theme-primary-hover);
+  }
+
+  /* 다크 모드 특이성 강화 (style.css 하드코딩 #fff shorthand 덮어쓰기) */
+  :root[data-theme="dark"] .card,
+  html[data-theme="dark"] .card,
+  [data-theme="dark"] .card,
+  :root[data-theme="dark"] .main-content,
+  html[data-theme="dark"] .main-content,
+  [data-theme="dark"] .main-content,
+  :root[data-theme="dark"] .tab-pane,
+  [data-theme="dark"] .tab-pane,
+  :root[data-theme="dark"] .attach-list-column,
+  [data-theme="dark"] .attach-list-column,
+  :root[data-theme="dark"] .evidence-list-column,
+  [data-theme="dark"] .evidence-list-column,
+  :root[data-theme="dark"] .modal-dialog,
+  [data-theme="dark"] .modal-dialog,
+  :root[data-theme="dark"] .backup-list-container,
+  [data-theme="dark"] .backup-list-container {
+    background-color: #111827 !important;
+    background: #111827 !important;
+    color: #f9fafb !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .card-title,
+  :root[data-theme="dark"] .pane-header h2,
+  :root[data-theme="dark"] .modal-title {
+    color: var(--theme-text-main) !important;
+  }
+
+  :root[data-theme="dark"] input[type="text"],
+  :root[data-theme="dark"] input[type="number"],
+  :root[data-theme="dark"] input[type="date"],
+  :root[data-theme="dark"] input[type="search"],
+  :root[data-theme="dark"] select,
+  :root[data-theme="dark"] textarea {
+    background: var(--theme-bg-input) !important;
+    color: var(--theme-text-main) !important;
+    border-color: var(--theme-border) !important;
+  }
+
+  /* 다크 모드 버튼 및 컨트롤 대비 강화 (WCAG AA >= 4.5:1 전수 충족) */
+  :root[data-theme="dark"] .btn-secondary,
+  :root[data-theme="dark"] .btn-upload,
+  :root[data-theme="dark"] .btn-tool {
+    background: #374151 !important;
+    color: #f9fafb !important;
+    border: 1px solid #4b5563 !important;
+  }
+
+  :root[data-theme="dark"] .btn-secondary:hover,
+  :root[data-theme="dark"] .btn-upload:hover,
+  :root[data-theme="dark"] .btn-tool:hover {
+    background: #4b5563 !important;
+    color: #ffffff !important;
+    border-color: #6b7280 !important;
+  }
+
+  :root[data-theme="dark"] .btn-delete {
+    background: #7f1d1d !important;
+    color: #ffffff !important;
+    border: 1px solid #dc2626 !important;
+  }
+
+  :root[data-theme="dark"] .btn-delete:hover {
+    background: #991b1b !important;
+    color: #ffffff !important;
+  }
+
+  :root[data-theme="dark"] .btn-danger-outline {
+    background: rgba(239, 68, 68, 0.15) !important;
+    color: #fca5a5 !important;
+    border: 1px solid #ef4444 !important;
+  }
+
+  :root[data-theme="dark"] .btn-danger-outline:hover {
+    background: #7f1d1d !important;
+    color: #ffffff !important;
+    border-color: #f87171 !important;
+  }
+
+  :root[data-theme="dark"] .stamp-slot {
+    background: #1e293b !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .slot-header {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .slot-preview {
+    background: #111827 !important;
+    border-color: #4b5563 !important;
+  }
+
+  :root[data-theme="dark"] .slot-preview .empty-hint {
+    color: #9ca3af !important;
+  }
+
+  :root[data-theme="dark"] .editor-page-badge,
+  :root[data-theme="dark"] #evidence-item-badge {
+    background: #1e293b !important;
+    color: #e5e7eb !important;
+    border-color: #4b5563 !important;
+  }
+
+  :root[data-theme="dark"] .evidence-dropzone,
+  :root[data-theme="dark"] .lessons-dropzone,
+  :root[data-theme="dark"] .photo-preview-dropzone {
+    background: #1e293b !important;
+    border-color: #4b5563 !important;
+    color: #9ca3af !important;
+  }
+
+  :root[data-theme="dark"] .lessons-dropzone .dropzone-text,
+  :root[data-theme="dark"] .evidence-dropzone,
+  :root[data-theme="dark"] .dropzone-empty .upload-text {
+    color: #d1d5db !important;
+  }
+
+  /* --------------------------------------------------------------------------
+     3. Global Body & App Structure
+     -------------------------------------------------------------------------- */
+  body {
+    background-color: var(--theme-bg-app);
+    color: var(--theme-text-main);
+    letter-spacing: -0.01em;
+  }
+
+  #app {
+    background-color: var(--theme-bg-app);
+  }
+
+  /* --------------------------------------------------------------------------
+     4. Sidebar Navigation
+     -------------------------------------------------------------------------- */
+  .sidebar {
+    background-color: var(--theme-bg-sidebar);
+    border-right: 1px solid var(--theme-border);
+  }
+
+  .sidebar-header {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 18px 16px;
+  }
+
+  .app-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .app-version {
+    font-size: 0.72rem;
+    padding: 2px 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: var(--r-full);
+    color: #cbd5e1;
+  }
+
+  .tab-nav {
+    padding: 12px 10px;
+    gap: 4px;
+  }
+
+  .nav-tab {
+    padding: 9px 12px;
+    border-radius: var(--r-md);
+    color: #94a3b8;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: var(--theme-transition);
+  }
+
+  .nav-tab:hover {
+    background-color: var(--theme-bg-sidebar-hover);
+    color: #f8fafc;
+  }
+
+  .nav-tab.active {
+    background-color: var(--theme-primary);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+  }
+
+  .sidebar-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .content-zoom-control {
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--r-sm);
+    padding: 3px 6px;
+  }
+
+  .btn-zoom-step {
+    color: #cbd5e1;
+    border-radius: 4px;
+    transition: var(--theme-transition);
+  }
+
+  .btn-zoom-step:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+
+  .btn-zoom-reset {
+    color: #f8fafc;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .btn-theme-toggle {
+    background: transparent;
+    border: none;
+    color: #cbd5e1;
+    font-size: 0.95rem;
+    width: 28px;
+    height: 24px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: var(--theme-transition);
+    margin-left: 2px;
+  }
+
+  .btn-theme-toggle:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    transform: scale(1.08);
+  }
+
+  /* --------------------------------------------------------------------------
+     5. Main Content Area & Cards
+     -------------------------------------------------------------------------- */
+  .main-content {
+    background-color: var(--theme-bg-app);
+    border-right: 1px solid var(--theme-border);
+  }
+
+  .pane-header {
+    border-bottom: 1px solid var(--theme-border);
+    padding-bottom: 14px;
+  }
+
+  .pane-header h2 {
+    color: var(--theme-text-main);
+    font-size: 1.3rem;
+  }
+
+  .pane-desc {
+    color: var(--theme-text-muted);
+  }
+
+  .card {
+    background: var(--theme-bg-surface) !important;
+    background-color: var(--theme-bg-surface) !important;
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-md);
+    box-shadow: var(--theme-shadow-sm);
+    padding: 18px 22px;
+    transition: var(--theme-transition);
+  }
+
+  .card-title {
+    color: var(--theme-text-main);
+    border-bottom: 1px solid var(--theme-border-subtle);
+    padding-bottom: 10px;
+    font-size: 1.02rem;
+  }
+
+  .form-group label,
+  .group-label {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--theme-text-secondary);
+    margin-bottom: 6px;
+    display: inline-block;
+  }
+
+  .settings-card .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .settings-card .form-group label {
+    margin-bottom: 0;
+  }
+
+  .field-help {
+    color: var(--theme-text-muted);
+  }
+
+  /* 빈 상태 안내 문구 정돈 (카드 제목보다 작고 muted 색상으로 가운데 정렬) */
+  .empty-hint,
+  .evidence-cards-list .empty-hint,
+  .lessons-cards-list .empty-hint,
+  .empty-state,
+  #evidence-item-desc {
+    font-size: 0.88rem !important;
+    font-weight: 400 !important;
+    color: var(--theme-text-muted) !important;
+    text-align: center;
+    line-height: 1.5;
+    padding: 24px 16px !important;
+  }
+
+  /* 세션 도구줄 세련되게 정돈 (선택 목록 폭 확장 및 버튼 줄바꿈 방지) */
+  .session-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #session-select,
+  .session-toolbar .form-select {
+    min-width: 260px;
+    flex: 1 1 260px;
+    height: 36px;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .btn,
+  .btn-sm,
+  .btn-secondary,
+  .btn-primary,
+  .btn-danger,
+  .btn-danger-outline,
+  .toolbar-actions .btn {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+  }
+
+  /* --------------------------------------------------------------------------
+     6. Form Controls & Inputs
+     -------------------------------------------------------------------------- */
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  input[type="search"],
+  select,
+  textarea {
+    background-color: var(--theme-bg-input);
+    color: var(--theme-text-main);
+    border: 1px solid var(--theme-border-strong);
+    border-radius: var(--r-sm);
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    transition: var(--theme-transition);
+  }
+
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  input[type="date"]:focus,
+  input[type="search"]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--theme-primary);
+    box-shadow: 0 0 0 3px var(--theme-primary-focus);
+    outline: none;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--theme-text-muted);
+    opacity: 0.8;
+  }
+
+  .form-select {
+    background-color: var(--theme-bg-input);
+    color: var(--theme-text-main);
+    border: 1px solid var(--theme-border-strong);
+    border-radius: var(--r-sm);
+  }
+
+  /* --------------------------------------------------------------------------
+     7. Buttons Hierarchy
+     -------------------------------------------------------------------------- */
+  .btn {
+    border-radius: var(--r-sm);
+    font-weight: 600;
+    transition: var(--theme-transition);
+    box-shadow: var(--theme-shadow-sm);
+  }
+
+  .btn-primary {
+    background-color: var(--theme-primary);
+    color: var(--theme-text-on-primary);
+    border: 1px solid transparent;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--theme-primary-hover);
+    box-shadow: var(--theme-shadow-md);
+  }
+
+  .btn-secondary {
+    background-color: var(--theme-bg-subtle);
+    color: var(--theme-text-secondary);
+    border: 1px solid var(--theme-border);
+  }
+
+  .btn-secondary:hover {
+    background-color: var(--theme-border);
+    color: var(--theme-text-main);
+  }
+
+  .btn-danger {
+    background-color: #dc2626 !important;
+    color: #ffffff !important;
+    border: 1px solid transparent;
+  }
+
+  .btn-danger:hover {
+    background-color: #b91c1c !important;
+  }
+
+  .btn-danger-outline {
+    background-color: transparent;
+    border: 1px solid var(--theme-danger);
+    color: #b91c1c !important;
+    font-weight: 600;
+  }
+
+  .btn-danger-outline:hover {
+    background-color: var(--theme-danger-light);
+  }
+
+  .btn-delete {
+    background-color: #fee2e2 !important;
+    color: #991b1b !important;
+    border: 1px solid #f87171 !important;
+  }
+
+  .btn-delete:hover {
+    background-color: #fecaca !important;
+    color: #7f1d1d !important;
+  }
+
+  #btn-preflight-proceed,
+  .btn-warning {
+    background-color: #b45309 !important;
+    color: #ffffff !important;
+    border: 1px solid #92400e !important;
+  }
+
+  #btn-preflight-proceed:hover,
+  .btn-warning:hover {
+    background-color: #92400e !important;
+  }
+
+  .btn-tool {
+    background-color: var(--theme-bg-subtle);
+    color: var(--theme-text-secondary);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-sm);
+  }
+
+  .btn-tool:hover {
+    background-color: var(--theme-border);
+    color: var(--theme-text-main);
+  }
+
+  /* --------------------------------------------------------------------------
+     8. Badges, Chips & Notice Boxes
+     -------------------------------------------------------------------------- */
+  .badge-warning {
+    background-color: #fef3c7 !important;
+    color: #78350f !important;
+    border: 1px solid #fde68a !important;
+    border-radius: var(--r-full);
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 8px;
+  }
+
+  .badge-unconfirmed {
+    background-color: var(--theme-danger-light) !important;
+    color: var(--theme-danger) !important;
+    border: 1px solid var(--theme-danger) !important;
+    border-radius: var(--r-full);
+    font-size: 0.75rem;
+    padding: 2px 8px;
+  }
+
+  .formatted-date-badge {
+    background-color: #e0f2fe !important;
+    color: #0369a1 !important;
+    border-radius: var(--r-sm);
+    border: 1px solid #bae6fd !important;
+    font-weight: 600;
+  }
+
+  :root[data-theme="dark"] .formatted-date-badge {
+    background-color: #1e293b !important;
+    color: #93c5fd !important;
+    border-color: #3b82f6 !important;
+  }
+
+  .upload-icon {
+    color: #334155 !important;
+  }
+
+  :root[data-theme="dark"] .upload-icon {
+    color: #cbd5e1 !important;
+  }
+
+  .preflight-badge {
+    border-radius: var(--r-full);
+  }
+
+  /* 칩 및 상태 배지 */
+  .editor-page-badge,
+  #evidence-item-badge {
+    background-color: var(--theme-bg-subtle) !important;
+    color: var(--theme-text-secondary) !important;
+    border: 1px solid var(--theme-border-strong) !important;
+    border-radius: var(--r-full);
+    padding: 3px 10px;
+    font-size: 0.8rem !important;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .special-works-box {
+    background-color: var(--theme-bg-subtle);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-md);
+  }
+
+  .special-works-scroll-area {
+    background: var(--theme-bg-surface);
+    border: 1px solid var(--theme-border);
+  }
+
+  .special-works-group-title {
+    background: var(--theme-bg-subtle);
+    color: var(--theme-text-secondary);
+  }
+
+  .special-work-item,
+  .special-work-item label {
+    color: var(--theme-text-main);
+  }
+
+  .special-works-search-input {
+    background: var(--theme-bg-input);
+    color: var(--theme-text-main);
+    border: 1px solid var(--theme-border);
+  }
+
+  /* 다크 모드: 특별교육 작업 선택 박스 및 하위 요소 오버라이드 */
+  :root[data-theme="dark"] .special-works-box,
+  :root[data-theme="dark"] .lesson-works-box,
+  :root[data-theme="dark"] .special-works-lesson-box {
+    background-color: #111827 !important;
+    background: #111827 !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .special-works-scroll-area,
+  :root[data-theme="dark"] .lesson-works-selector {
+    background-color: #0f172a !important;
+    background: #0f172a !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .special-works-group-title {
+    background-color: #1e293b !important;
+    background: #1e293b !important;
+    color: #93c5fd !important;
+  }
+
+  :root[data-theme="dark"] .special-work-item,
+  :root[data-theme="dark"] .special-work-item label,
+  :root[data-theme="dark"] .lesson-work-item,
+  :root[data-theme="dark"] .lesson-work-item label {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .special-works-search-input {
+    background-color: #1f2937 !important;
+    background: #1f2937 !important;
+    color: #f9fafb !important;
+    border-color: #4b5563 !important;
+  }
+
+  :root[data-theme="dark"] .badge-warning {
+    background-color: #451a03 !important;
+    background: #451a03 !important;
+    color: #fbbf24 !important;
+    border-color: #b45309 !important;
+  }
+
+  :root[data-theme="dark"] .badge-unconfirmed {
+    background-color: #450a0a !important;
+    background: #450a0a !important;
+    color: #fca5a5 !important;
+    border-color: #991b1b !important;
+  }
+
+  :root[data-theme="dark"] .special-works-warning-banner {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    background: rgba(239, 68, 68, 0.15) !important;
+    color: #fca5a5 !important;
+    border-color: #ef4444 !important;
+  }
+
+  :root[data-theme="dark"] .special-works-overflow-banner {
+    background-color: rgba(245, 158, 11, 0.15) !important;
+    background: rgba(245, 158, 11, 0.15) !important;
+    color: #fcd34d !important;
+    border-color: #f59e0b !important;
+  }
+
+  .legal-text-preview-box {
+    background-color: var(--theme-bg-subtle);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-sm);
+    color: var(--theme-text-secondary);
+  }
+
+  :root[data-theme="dark"] .legal-text-preview-box .legal-blue {
+    color: #818cf8;
+  }
+
+  :root[data-theme="dark"] .legal-text-preview-box .legal-orange {
+    color: #fb923c;
+  }
+
+  /* 드롭존 (증빙, 교안, 갑지 사진 슬롯) */
+  .evidence-dropzone,
+  .lessons-dropzone,
+  .photo-preview-dropzone {
+    background-color: var(--theme-bg-subtle) !important;
+    border: 2px dashed var(--theme-border-strong) !important;
+    border-radius: var(--r-md);
+    color: var(--theme-text-muted) !important;
+    transition: var(--theme-transition);
+  }
+
+  .evidence-dropzone:hover,
+  .evidence-dropzone.dragover,
+  .lessons-dropzone:hover,
+  .lessons-dropzone.dragover,
+  .photo-preview-dropzone:hover {
+    border-color: var(--theme-primary) !important;
+    background-color: var(--theme-primary-light) !important;
+    color: var(--theme-primary) !important;
+  }
+
+  .lessons-dropzone .dropzone-text,
+  .evidence-dropzone,
+  .dropzone-empty .upload-text {
+    font-size: 0.88rem !important;
+    font-weight: 500 !important;
+    color: var(--theme-text-secondary) !important;
+  }
+
+  .photo-slot-card {
+    background-color: var(--theme-bg-subtle);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-md);
+  }
+
+  .photo-slot-header {
+    background-color: var(--theme-bg-surface);
+    border-bottom: 1px solid var(--theme-border);
+    color: var(--theme-text-secondary);
+  }
+
+  /* --------------------------------------------------------------------------
+     9. Tabs 2~5: Attach, Evidence, Lessons, Settings Lists
+     -------------------------------------------------------------------------- */
+  .attach-list-column,
+  .evidence-list-column {
+    background-color: var(--theme-bg-surface);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-md);
+  }
+
+  .attach-card,
+  .evidence-card,
+  .lesson-card {
+    background-color: var(--theme-bg-subtle);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-sm);
+    color: var(--theme-text-main);
+    transition: var(--theme-transition);
+  }
+
+  .attach-card:hover,
+  .evidence-card:hover,
+  .lesson-card:hover {
+    border-color: var(--theme-primary);
+    background-color: var(--theme-bg-surface);
+    box-shadow: var(--theme-shadow-sm);
+  }
+
+  .attach-card.active,
+  .attach-card.active-editor-card,
+  .evidence-card.active,
+  .lesson-card.active {
+    border-color: var(--theme-primary);
+    background-color: var(--theme-primary-light);
+  }
+
+  .attach-card-title {
+    color: var(--theme-text-main);
+  }
+
+  .attach-card-num-title {
+    color: var(--theme-text-main);
+  }
+
+  .attach-card-badge {
+    background-color: var(--theme-primary-light);
+    color: var(--theme-primary);
+  }
+
+  .attach-check-label {
+    color: var(--theme-text-main);
+  }
+
+  .lesson-card-title {
+    color: var(--theme-text-main);
+  }
+
+  .lesson-card-meta {
+    color: var(--theme-text-muted);
+  }
+
+  /* 다크 모드: 첨부 카드(선택/비선택) 및 라벨/메타 텍스트 대비 강화 */
+  :root[data-theme="dark"] .attach-card {
+    background-color: #1e293b !important;
+    background: #1e293b !important;
+    border-color: #374151 !important;
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .attach-card:hover {
+    background-color: #334155 !important;
+    background: #334155 !important;
+    border-color: #4b5563 !important;
+  }
+
+  :root[data-theme="dark"] .attach-card.active-editor-card,
+  :root[data-theme="dark"] .attach-card.active {
+    background-color: rgba(79, 70, 229, 0.25) !important;
+    background: rgba(79, 70, 229, 0.25) !important;
+    border-color: #818cf8 !important;
+    box-shadow: 0 0 0 1px #818cf8 !important;
+  }
+
+  :root[data-theme="dark"] .attach-card-title,
+  :root[data-theme="dark"] .attach-card-num-title {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .attach-card-badge {
+    background-color: #312e81 !important;
+    background: #312e81 !important;
+    color: #c7d2fe !important;
+  }
+
+  :root[data-theme="dark"] .attach-card-thumb-wrap {
+    background-color: #111827 !important;
+    background: #111827 !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .attach-card-info {
+    color: #cbd5e1 !important;
+  }
+
+  :root[data-theme="dark"] .attach-check-label {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .attach-editor-toolbar {
+    background-color: #111827 !important;
+    background: #111827 !important;
+    border-color: #374151 !important;
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .editor-header-info {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .editor-page-title,
+  :root[data-theme="dark"] #editor-page-title {
+    color: #f9fafb !important;
+  }
+
+  /* 교안 탭 카드, 태그 및 메타 텍스트 */
+  .lesson-tag {
+    background-color: #f1f5f9;
+    color: #1e293b !important;
+    border: 1px solid #cbd5e1;
+    font-weight: 600;
+  }
+
+  .lesson-card-meta,
+  .lesson-item-meta {
+    color: #334155 !important;
+  }
+
+  :root[data-theme="dark"] .lesson-card {
+    background-color: #1e293b !important;
+    background: #1e293b !important;
+    border-color: #374151 !important;
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .lesson-tag {
+    background-color: #0f172a !important;
+    background: #0f172a !important;
+    color: #e2e8f0 !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .lesson-card-meta,
+  :root[data-theme="dark"] .lesson-item-meta,
+  :root[data-theme="dark"] .lesson-card span {
+    color: #cbd5e1 !important;
+  }
+
+  :root[data-theme="dark"] .lesson-card-title {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .toolbar-label {
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .lesson-page-card {
+    background-color: #1e293b !important;
+    background: #1e293b !important;
+    border-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .lesson-page-card.excluded {
+    background-color: #111827 !important;
+    background: #111827 !important;
+    border-color: #4b5563 !important;
+  }
+
+  :root[data-theme="dark"] .lesson-page-thumb-box {
+    background-color: #0f172a !important;
+    background: #0f172a !important;
+  }
+
+  :root[data-theme="dark"] .lesson-page-ctrl {
+    background-color: #1e293b !important;
+    background: #1e293b !important;
+    border-top-color: #374151 !important;
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .lesson-page-ctrl label {
+    color: #f9fafb !important;
+  }
+
+  .stamp-slot {
+    background-color: var(--theme-bg-subtle);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-md);
+  }
+
+  .backup-table {
+    color: var(--theme-text-main);
+  }
+
+  .backup-table th {
+    background-color: var(--theme-bg-subtle);
+    color: var(--theme-text-secondary);
+    border-bottom: 1px solid var(--theme-border);
+  }
+
+  .backup-table td {
+    border-bottom: 1px solid var(--theme-border-subtle);
+    color: var(--theme-text-main);
+  }
+
+  .backup-table tr:hover {
+    background-color: var(--theme-bg-subtle);
+  }
+
+  .backup-list-container {
+    background-color: var(--theme-bg-surface);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-sm);
+  }
+
+  /* --------------------------------------------------------------------------
+     10. Modals & Overlays
+     -------------------------------------------------------------------------- */
+  .modal-overlay {
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-dialog {
+    background-color: var(--theme-bg-surface);
+    color: var(--theme-text-main);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--theme-shadow-lg);
+  }
+
+  .modal-header {
+    border-bottom: 1px solid var(--theme-border);
+  }
+
+  .modal-title {
+    color: var(--theme-text-main);
+  }
+
+  .modal-close-btn {
+    color: var(--theme-text-muted);
+  }
+
+  .modal-close-btn:hover {
+    color: var(--theme-text-main);
+  }
+
+  .modal-footer {
+    border-top: 1px solid var(--theme-border);
+  }
+
+  .modal-body {
+    color: var(--theme-text-main);
+  }
+
+  .modal-body p,
+  .modal-body label {
+    color: var(--theme-text-main);
+  }
+
+  .preflight-intro {
+    color: var(--theme-text-secondary) !important;
+  }
+
+  .preflight-issue-item {
+    background-color: var(--theme-bg-subtle);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--r-sm);
+    color: var(--theme-text-main);
+    transition: var(--theme-transition);
+  }
+
+  :root[data-theme="dark"] .preflight-issue-item {
+    background-color: #1e293b !important;
+    border-color: #374151 !important;
+    color: #f9fafb !important;
+  }
+
+  :root[data-theme="dark"] .preflight-issue-item:hover {
+    background-color: #374151 !important;
+  }
+
+  :root[data-theme="dark"] .preflight-footer,
+  :root[data-theme="dark"] .modal-footer {
+    border-top-color: var(--theme-border) !important;
+  }
+
+  /* 다크 모드: 복원 확인 모달 및 안내/경고 박스 */
+  :root[data-theme="dark"] #modal-restore-confirm .modal-body > div,
+  :root[data-theme="dark"] #modal-restore-confirm div[style*="background"] {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    background: rgba(239, 68, 68, 0.15) !important;
+    border: 1px solid rgba(239, 68, 68, 0.4) !important;
+  }
+
+  :root[data-theme="dark"] #modal-restore-confirm .modal-body > div p,
+  :root[data-theme="dark"] #modal-restore-confirm .modal-body > div p:last-child {
+    color: #fecaca !important;
+  }
+
+  :root[data-theme="dark"] #modal-restore-confirm .modal-body > div p:first-child,
+  :root[data-theme="dark"] #modal-restore-confirm .modal-body > div strong {
+    color: #fca5a5 !important;
+  }
+
+  :root[data-theme="dark"] #modal-restore-confirm code {
+    background: rgba(0, 0, 0, 0.4) !important;
+    color: #fca5a5 !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    padding: 1px 4px !important;
+    border-radius: 3px !important;
+  }
+
+  :root[data-theme="dark"] #modal-pdf-guide strong,
+  :root[data-theme="dark"] #modal-pdf-guide a,
+  :root[data-theme="dark"] #pdf-guide-filename {
+    color: #93c5fd !important;
+  }
+
+  /* --------------------------------------------------------------------------
+     11. Preview Panel & Resizers
+     -------------------------------------------------------------------------- */
+  .preview-panel {
+    background-color: #334155;
+    border-left: 1px solid var(--theme-border);
+  }
+
+  :root[data-theme="dark"] .preview-panel {
+    background-color: #0f172a;
+  }
+
+  .preview-panel-header {
+    background-color: rgba(15, 23, 42, 0.9);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+  }
+
+  .preview-viewport {
+    background-color: #475569;
+  }
+
+  :root[data-theme="dark"] .preview-viewport {
+    background-color: #1e293b;
+  }
+
+  .col-resizer {
+    background-color: transparent;
+    transition: background-color 0.15s;
+  }
+
+  .col-resizer:hover,
+  .col-resizer.dragging {
+    background-color: var(--theme-primary);
+  }
+
+  /* --------------------------------------------------------------------------
+     12. Scrollbars
+     -------------------------------------------------------------------------- */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.4);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.7);
+  }
+
+  :root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+    background: rgba(156, 163, 175, 0.3);
+  }
+
+  :root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+    background: rgba(156, 163, 175, 0.5);
+  }
+
+  /* --------------------------------------------------------------------------
+     13. CRITICAL: A4 Sheets & Print Protection (Inviolable Paper)
+     - A4 Paper must remain strictly WHITE paper with BLACK text in any theme
+     -------------------------------------------------------------------------- */
+  .a4-sheet,
+  .sheet-gapji,
+  .sheet-attach,
+  .sheet-lesson,
+  .sheet-evidence,
+  .sheet-page,
+  .print-container .a4-sheet {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+
+  /* --------------------------------------------------------------------------
+     14. Accessibility: Reduced Motion
+     -------------------------------------------------------------------------- */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

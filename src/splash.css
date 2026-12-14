@@ -1,0 +1,901 @@
+/* ==========================================================================
+   NW-29: Minos SafeFlow 브랜딩, 스플래시, 상세가이드, 후원 및 문의 스타일
+   ========================================================================== */
+
+@media screen {
+  /* 사이드바 부제 (사이드바가 어두운 배경이므로 밝은 슬레이트 고정) */
+  .app-subtitle {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #94a3b8;
+    margin-top: 2px;
+    letter-spacing: 0.02em;
+  }
+
+  /* --------------------------------------------------------------------------
+     1. 오프닝(스플래시) 화면
+     -------------------------------------------------------------------------- */
+  #splash-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    color: #0f172a;
+    opacity: 1;
+    transition: opacity 0.35s ease;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  :root[data-theme="dark"] #splash-screen {
+    background: linear-gradient(135deg, #0b1120 0%, #1e1b4b 100%);
+    color: #f8fafc;
+  }
+
+  #splash-screen.splash-hiding {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .splash-card {
+    max-width: 560px;
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 36px 34px 28px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    text-align: center;
+  }
+
+  :root[data-theme="dark"] .splash-card {
+    background: #111827;
+    border-color: #374151;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  }
+
+  .splash-wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 6px;
+  }
+
+  .splash-wordmark-minos {
+    color: #3730a3;
+  }
+
+  .splash-wordmark-flow {
+    color: #0f172a;
+  }
+
+  :root[data-theme="dark"] .splash-wordmark-minos {
+    color: #a5b4fc;
+  }
+
+  :root[data-theme="dark"] .splash-wordmark-flow {
+    color: #f8fafc;
+  }
+
+  .splash-sub-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 18px;
+  }
+
+  :root[data-theme="dark"] .splash-sub-title {
+    color: #cbd5e1;
+  }
+
+  .splash-desc {
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 0 0 18px 0;
+    text-align: left;
+  }
+
+  :root[data-theme="dark"] .splash-desc {
+    background: #1e293b;
+    border-color: #374151;
+    color: #e2e8f0;
+  }
+
+  .splash-footer-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: #475569;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  :root[data-theme="dark"] .splash-footer-meta {
+    color: #cbd5e1;
+    border-top-color: #374151;
+  }
+
+  .splash-actions {
+    margin-top: 18px;
+  }
+
+  .btn-splash-start {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 160px;
+    padding: 10px 28px;
+    border: none;
+    border-radius: 8px;
+    background: #4338ca;
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.28);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .btn-splash-start:hover {
+    background: #3730a3;
+    transform: translateY(-1px);
+  }
+
+  .btn-splash-start:focus-visible {
+    outline: 3px solid #818cf8;
+    outline-offset: 2px;
+  }
+
+  :root[data-theme="dark"] .btn-splash-start {
+    background: #4f46e5;
+    color: #ffffff;
+  }
+
+  :root[data-theme="dark"] .btn-splash-start:hover {
+    background: #6366f1;
+  }
+
+  .splash-skip-hint {
+    margin-top: 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #4338ca;
+  }
+
+  :root[data-theme="dark"] .splash-skip-hint {
+    color: #a5b4fc;
+  }
+
+  /* --------------------------------------------------------------------------
+     2. 설정 탭 하단: 상세가이드(아코디언) & 후원 안내
+     -------------------------------------------------------------------------- */
+  .settings-extra-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .guide-accordion-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .guide-item {
+    border: 1px solid var(--theme-border, #e2e8f0);
+    border-radius: 8px;
+    background: var(--theme-bg-subtle, #f8fafc);
+    overflow: hidden;
+  }
+
+  :root[data-theme="dark"] .guide-item {
+    background: #111827;
+    border-color: #374151;
+  }
+
+  .guide-item summary {
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--theme-text-main, #0f172a);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .guide-item summary::after {
+    content: "▾";
+    font-size: 0.85rem;
+    color: var(--theme-text-muted, #64748b);
+  }
+
+  .guide-item[open] summary::after {
+    content: "▴";
+  }
+
+  :root[data-theme="dark"] .guide-item summary {
+    color: #f9fafb;
+  }
+
+  .guide-item-body {
+    padding: 0 14px 12px 14px;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    color: var(--theme-text-secondary, #334155);
+    border-top: 1px solid var(--theme-border-subtle, #f1f5f9);
+  }
+
+  :root[data-theme="dark"] .guide-item-body {
+    color: #e2e8f0;
+    border-top-color: #1f2937;
+  }
+
+  .guide-item-body p {
+    margin: 8px 0 0 0;
+  }
+
+  .support-message-box {
+    font-size: 0.88rem;
+    line-height: 1.65;
+    color: var(--theme-text-main, #1e293b);
+    background: var(--theme-bg-subtle, #f8fafc);
+    border: 1px solid var(--theme-border, #e2e8f0);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+
+  :root[data-theme="dark"] .support-message-box {
+    background: #111827;
+    border-color: #374151;
+    color: #f3f4f6;
+  }
+
+  .support-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .support-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--theme-border, #e2e8f0);
+    background: var(--theme-bg-surface, #ffffff);
+  }
+
+  :root[data-theme="dark"] .support-row {
+    background: #1e293b;
+    border-color: #374151;
+  }
+
+  .support-row-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--theme-text-muted, #475569);
+    min-width: 58px;
+    white-space: nowrap;
+  }
+
+  :root[data-theme="dark"] .support-row-label {
+    color: #cbd5e1;
+  }
+
+  .support-row-val {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.83rem;
+    font-weight: 500;
+    color: var(--theme-text-main, #0f172a);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    user-select: text;
+  }
+
+  .support-row-val-bank,
+  .support-account-num,
+  .support-token {
+    white-space: nowrap;
+  }
+
+  .support-account-num {
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :root[data-theme="dark"] .support-row-val {
+    color: #f9fafb;
+  }
+
+  .btn-copy-support {
+    white-space: nowrap;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border-radius: 5px;
+    border: 1px solid var(--theme-border-strong, #cbd5e1);
+    background: var(--theme-bg-subtle, #f1f5f9);
+    color: var(--theme-text-main, #0f172a);
+    cursor: pointer;
+  }
+
+  :root[data-theme="dark"] .btn-copy-support {
+    background: #374151;
+    border-color: #4b5563;
+    color: #f9fafb;
+  }
+
+  /* --------------------------------------------------------------------------
+     3. 우측 하단 "후원 및 문의" 플로팅 알약 버튼 & 팝오버
+     -------------------------------------------------------------------------- */
+  #support-fab-wrap {
+    position: fixed;
+    right: 16px;
+    bottom: 14px;
+    z-index: 9000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  #btn-support-fab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 0.8rem;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  #btn-support-fab:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+  }
+
+  :root[data-theme="dark"] #btn-support-fab {
+    background: #1e293b;
+    border-color: #475569;
+    color: #f8fafc;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+
+  .support-popover {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: 390px;
+    max-width: calc(100vw - 32px);
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+  }
+
+  .support-popover.open {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  :root[data-theme="dark"] .support-popover {
+    background: #111827;
+    color: #f9fafb;
+    border-color: #374151;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  }
+
+  .support-popover-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--theme-border, #e2e8f0);
+  }
+
+  :root[data-theme="dark"] .support-popover-header {
+    border-bottom-color: #374151;
+  }
+
+  .support-popover-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+
+  .support-popover-close {
+    background: transparent;
+    border: none;
+    color: var(--theme-text-muted, #64748b);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
+
+  :root[data-theme="dark"] .support-popover-close {
+    color: #cbd5e1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #splash-screen,
+    #btn-support-fab,
+    .support-popover,
+    #modal-guide,
+    .guide-modal-dialog {
+      transition: none !important;
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     4. NW-31: 사이드바 가이드 버튼 & 프로그램 가이드 모달
+     -------------------------------------------------------------------------- */
+  .nav-guide-btn {
+    margin-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    padding-top: 12px;
+    color: #cbd5e1;
+  }
+
+  .nav-guide-btn:hover {
+    color: #ffffff;
+  }
+
+  body.guide-modal-scroll-lock {
+    overflow: hidden !important;
+  }
+
+  #modal-guide {
+    z-index: 9500;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  #modal-guide.guide-modal-open {
+    opacity: 1;
+  }
+
+  .guide-modal-dialog {
+    width: min(720px, calc(100vw - 32px));
+    max-width: 720px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    transform: scale(0.97);
+    transition: transform 0.2s ease;
+  }
+
+  #modal-guide.guide-modal-open .guide-modal-dialog {
+    transform: scale(1);
+  }
+
+  .guide-modal-body {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* --------------------------------------------------------------------------
+     5. NW-32: 첨부 서식 추가 · 숨김 · 삭제 · 이름 변경
+     -------------------------------------------------------------------------- */
+  .attach-list-column.drag-over {
+    outline: 2px dashed var(--theme-primary, #4f46e5);
+    outline-offset: -4px;
+    background-color: rgba(79, 70, 229, 0.06);
+  }
+
+  .attach-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .btn-attach-action {
+    border: 1px solid var(--theme-border, #cbd5e1);
+    background: var(--theme-bg-surface, #ffffff);
+    color: var(--theme-text-secondary, #475569);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+
+  .btn-attach-action:hover {
+    border-color: var(--theme-primary, #4f46e5);
+    color: var(--theme-text-main, #0f172a);
+  }
+
+  .btn-attach-remove:hover {
+    border-color: #dc2626;
+    color: #dc2626;
+  }
+
+  :root[data-theme="dark"] .btn-attach-action {
+    background: #0f172a;
+    border-color: #475569;
+    color: #e2e8f0;
+  }
+
+  :root[data-theme="dark"] .btn-attach-remove:hover {
+    border-color: #f87171;
+    color: #fca5a5;
+  }
+
+  .attach-card-title-input {
+    width: 100%;
+    font-size: 0.85rem;
+    padding: 2px 6px;
+    border: 1px solid var(--theme-primary, #4f46e5);
+    border-radius: 4px;
+    background: var(--theme-bg-surface, #ffffff);
+    color: var(--theme-text-main, #0f172a);
+  }
+
+  :root[data-theme="dark"] .attach-card-title-input {
+    background: #0f172a;
+    color: #f9fafb;
+  }
+
+  .attach-restore-bar {
+    padding: 10px 12px;
+    border-top: 1px solid var(--theme-border, #e2e8f0);
+    text-align: center;
+  }
+
+  :root[data-theme="dark"] .attach-restore-bar {
+    border-top-color: #374151;
+  }
+
+  .attach-empty-state {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--theme-text-muted, #64748b);
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+
+  :root[data-theme="dark"] .attach-empty-state {
+    color: #cbd5e1;
+  }
+
+  /* --------------------------------------------------------------------------
+     6. NW-33: 첨부 글상자(텍스트 오버레이) 설정 줄 & 화면 표시
+     -------------------------------------------------------------------------- */
+  .attach-editor-toolbar {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+  }
+
+  .editor-header-info {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .editor-page-badge {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .editor-page-title {
+    min-width: 0;
+    flex: 1 1 180px;
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+
+  .editor-actions-row {
+    gap: 8px;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .stamp-quick-add-group,
+  .layout-preset-group,
+  .overlay-selected-controls,
+  .overlay-rot-controls {
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: 6px;
+  }
+
+  .layout-preset-group {
+    display: flex;
+    align-items: center;
+  }
+
+  .overlay-rot-controls {
+    border-left: none;
+    padding-left: 0;
+  }
+
+  .attach-editor-toolbar .toolbar-label,
+  .attach-editor-toolbar .btn,
+  .attach-editor-toolbar .checkbox-label {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* NW-35: 선택 상태 전환 시 툴바 높이 변화(레이아웃 시프트) 방지 */
+  .overlay-selected-controls.is-idle,
+  .text-overlay-controls.is-idle,
+  #wrap-overlay-multiply.is-idle {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .text-overlay-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--theme-border, #e2e8f0);
+    max-width: 100%;
+  }
+
+  :root[data-theme="dark"] .text-overlay-controls {
+    border-top-color: #374151;
+  }
+
+  .text-overlay-textarea {
+    flex: 1 1 180px;
+    min-width: 140px;
+    min-height: 34px;
+    padding: 5px 8px;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    border: 1px solid var(--theme-border-strong, #cbd5e1);
+    border-radius: 6px;
+    background: var(--theme-bg-surface, #ffffff);
+    color: var(--theme-text-main, #0f172a);
+    resize: vertical;
+  }
+
+  :root[data-theme="dark"] .text-overlay-textarea {
+    background: #0f172a;
+    border-color: #4b5563;
+    color: #f9fafb;
+  }
+
+  .text-overlay-style-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .text-font-size-controls,
+  .text-align-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+  }
+
+  .attach-editor-toolbar .rot-slider {
+    width: 64px;
+    min-width: 50px;
+  }
+
+  @media (max-width: 1200px) {
+    .attach-workspace-grid {
+      grid-template-columns: 1fr !important;
+      height: auto !important;
+    }
+    #resizer-attach {
+      display: none !important;
+    }
+    .attach-list-column {
+      max-height: 260px;
+    }
+  }
+
+  .btn-text-align.active {
+    background: var(--theme-primary, #4f46e5) !important;
+    border-color: var(--theme-primary, #4f46e5) !important;
+    color: #ffffff !important;
+  }
+
+  .attach-overlay-item.attach-text-overlay.is-empty-text {
+    outline: 1px dashed rgba(37, 99, 235, 0.6);
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  .sheet-overlay-item.sheet-text-overlay.is-empty-text {
+    visibility: hidden;
+  }
+
+  /* --------------------------------------------------------------------------
+     7. NW-34: 첨부 배치 프리셋 모달 & 목록 스타일
+     -------------------------------------------------------------------------- */
+  .preset-apply-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--theme-border, #e2e8f0);
+    background: var(--theme-bg-subtle, #f8fafc);
+  }
+
+  :root[data-theme="dark"] .preset-apply-mode-bar {
+    background: #111827;
+    border-color: #374151;
+  }
+
+  .preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .preset-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--theme-border, #e2e8f0);
+    background: var(--theme-bg-surface, #ffffff);
+  }
+
+  :root[data-theme="dark"] .preset-item {
+    background: #1e293b;
+    border-color: #374151;
+  }
+
+  .preset-item-info {
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+
+  .preset-item-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .preset-item-name {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--theme-text-main, #0f172a);
+    word-break: break-word;
+  }
+
+  :root[data-theme="dark"] .preset-item-name {
+    color: #f9fafb;
+  }
+
+  .preset-default-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #4338ca;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  .preset-item-meta {
+    font-size: 0.78rem;
+    color: var(--theme-text-muted, #64748b);
+    margin-top: 3px;
+  }
+
+  :root[data-theme="dark"] .preset-item-meta {
+    color: #cbd5e1;
+  }
+
+  .preset-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .preset-item-actions .btn {
+    white-space: nowrap;
+  }
+}
+
+/* NW-33: 화면/인쇄 공통 글상자 비율(cqw) 및 검정 글씨 보장 */
+.attach-canvas-overlays,
+.attach-sheet-overlays {
+  container-type: inline-size;
+}
+
+.attach-overlay-item.attach-text-overlay,
+.sheet-overlay-item.sheet-text-overlay {
+  color: #000000;
+  font-family: "Malgun Gothic", "맑은 고딕", sans-serif;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  background: transparent;
+}
+
+.attach-text-content,
+.sheet-text-content {
+  width: 100%;
+  min-height: 1.3em;
+  color: #000000;
+}
+
+@media print {
+  #splash-screen,
+  #support-fab-wrap,
+  .support-popover,
+  #btn-open-guide,
+  #modal-guide,
+  #btn-add-attach-form,
+  #attach-restore-bar,
+  .attach-card-actions,
+  #text-overlay-controls,
+  #btn-add-text-overlay,
+  .layout-preset-group,
+  #modal-layout-preset-save,
+  #modal-layout-preset-load {
+    display: none !important;
+  }
+
+  .sheet-overlay-item.sheet-text-overlay {
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .sheet-overlay-item.sheet-text-overlay.is-empty-text {
+    display: none !important;
+  }
+}

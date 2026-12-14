@@ -1,0 +1,18 @@
+{
+  "name": "newworker",
+  "version": "0.6.0",
+  "description": "건설현장 안전교육 실시결과 갑지 및 첨부 출력기",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:release": "tauri build --bundles nsis && node tools/collect_release.js",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.6"
+  },
+  "dependencies": {
+    "pdfjs-dist": "3.11.174"
+  }
+}
