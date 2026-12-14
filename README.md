@@ -62,6 +62,7 @@ npm run build:release      # 설치 파일(NSIS) 생성 → release/ 폴더
 도움이 되셨다면 작은 후원으로 응원해 주시면 더 나은 개선을 이어가는 데 큰 힘이 됩니다. 감사합니다.
 
 - ☕ PayPal: [paypal.me/hguyswow](https://paypal.me/hguyswow)
+- 🏦 계좌 후원: 국민은행 027210862460 (예금주 강*호)
 - 문의·제안·버그 제보: 이 저장소의 [Issues](../../issues)
 
 ## 라이선스
