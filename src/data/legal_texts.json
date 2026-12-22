@@ -38,7 +38,7 @@
       "보호구 착용에 관한 사항"
     ],
     "extraTitle": "[기타 현장 추가]",
-    "defaultExtra": "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.",
+    "defaultExtra": "",
     "color": "blue"
   },
   "regular": {
@@ -54,7 +54,7 @@
       "직장 내 괴롭힘, 고객의 폭언 등으로 인한 건강장해 예방 및 관리에 관한 사항"
     ],
     "extraTitle": "[기타 현장 추가]",
-    "defaultExtra": "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.",
+    "defaultExtra": "",
     "color": "blue"
   },
   "supervisor": {
@@ -75,7 +75,7 @@
       "그 밖의 관리감독자의 직무에 관한 사항"
     ],
     "extraTitle": "[기타 현장 추가]",
-    "defaultExtra": "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.",
+    "defaultExtra": "",
     "color": "blue"
   },
   "msds": {

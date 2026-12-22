@@ -29,7 +29,7 @@
       </p>
       <div class="splash-footer-meta">
         <span id="splash-contact-email">후원 및 문의 : github.com/hguyswow/Minos-SafeFlow</span>
-        <span>v0.7.0</span>
+        <span>v0.7.1</span>
       </div>
       <div class="splash-actions">
         <button type="button" id="btn-splash-start" class="btn-splash-start">시작하기</button>
@@ -44,7 +44,7 @@
       <div class="sidebar-header">
         <h1 class="app-title">Minos SafeFlow</h1>
         <span class="app-subtitle">안전교육일지툴</span>
-        <span class="app-version">v0.7.0</span>
+        <span class="app-version">v0.7.1</span>
       </div>
       <nav class="tab-nav">
         <button class="nav-tab active" data-tab="gapji">
@@ -120,9 +120,20 @@
         </div>
 
         <form id="gapji-form" class="gapji-form-container">
+          <!-- NW-49: 카드 모두 접기/펴기 바 -->
+          <div class="gapji-collapse-bar no-print">
+            <button type="button" id="btn-gapji-collapse-all" class="btn btn-secondary btn-sm">모두 접기</button>
+            <button type="button" id="btn-gapji-expand-all" class="btn btn-secondary btn-sm">모두 펴기</button>
+          </div>
+
           <!-- 1. 교육종류 -->
-          <div class="card">
-            <h3 class="card-title">1. 교육 종류 선택</h3>
+          <div class="card card-collapsible" data-card-key="c1">
+            <h3 class="card-title" role="button" tabindex="0" aria-expanded="true" aria-controls="card-body-c1">
+              <span class="card-title-text">1. 교육 종류 선택</span>
+              <span class="card-collapse-summary no-print" id="card-summary-c1"></span>
+              <span class="card-collapse-arrow no-print" aria-hidden="true">▾</span>
+            </h3>
+            <div class="card-collapse-body" id="card-body-c1">
             <div class="form-row">
               <div class="form-group flex-1">
                 <label class="group-label">교육 종류</label>
@@ -206,11 +217,17 @@
               </label>
               <span class="field-help">신규채용자 교육 시 MSDS 갑지가 기본 동반 출력됩니다.</span>
             </div>
+            </div>
           </div>
 
           <!-- 2. 현장 및 일시/인원 정보 -->
-          <div class="card">
-            <h3 class="card-title">2. 현장 및 실시 정보</h3>
+          <div class="card card-collapsible" data-card-key="c2">
+            <h3 class="card-title" role="button" tabindex="0" aria-expanded="true" aria-controls="card-body-c2">
+              <span class="card-title-text">2. 현장 및 실시 정보</span>
+              <span class="card-collapse-summary no-print" id="card-summary-c2"></span>
+              <span class="card-collapse-arrow no-print" aria-hidden="true">▾</span>
+            </h3>
+            <div class="card-collapse-body" id="card-body-c2">
             <div class="form-row" style="margin-bottom: 10px;">
               <div class="form-group flex-1">
                 <label for="gapji-sessionName">회차 이름</label>
@@ -306,11 +323,17 @@
                 </div>
               </div>
             </details>
+            </div>
           </div>
 
           <!-- 3. 교육내용 및 추가 문구 -->
-          <div class="card">
-            <h3 class="card-title">3. 세부 교육내용 편집</h3>
+          <div class="card card-collapsible" data-card-key="c3">
+            <h3 class="card-title" role="button" tabindex="0" aria-expanded="true" aria-controls="card-body-c3">
+              <span class="card-title-text">3. 세부 교육내용 편집</span>
+              <span class="card-collapse-summary no-print" id="card-summary-c3"></span>
+              <span class="card-collapse-arrow no-print" aria-hidden="true">▾</span>
+            </h3>
+            <div class="card-collapse-body" id="card-body-c3">
             <div class="form-group">
               <label>법정 필수 교육내용 문구</label>
               <div id="legal-text-preview" class="legal-text-preview-box">
@@ -341,11 +364,17 @@
               <div id="msds-line-guard" class="msds-line-guard no-print">예상 3줄 / 최대 3줄</div>
               <span class="field-help">쉼표로 구분해 현장에서 쓰는 물질을 추가·삭제하세요. 비우면 칸이 비어 출력됩니다.</span>
             </div>
+            </div>
           </div>
 
           <!-- 4. 관련 사진 2장 업로드 -->
-          <div class="card">
-            <h3 class="card-title">4. 관련 현장 사진 (최대 2장, 세로 배치)</h3>
+          <div class="card card-collapsible" data-card-key="c4">
+            <h3 class="card-title" role="button" tabindex="0" aria-expanded="true" aria-controls="card-body-c4">
+              <span class="card-title-text">4. 관련 현장 사진 (최대 2장, 세로 배치)</span>
+              <span class="card-collapse-summary no-print" id="card-summary-c4"></span>
+              <span class="card-collapse-arrow no-print" aria-hidden="true">▾</span>
+            </h3>
+            <div class="card-collapse-body" id="card-body-c4">
             <p class="card-desc">이미지 파일을 드래그하거나 클릭하여 업로드하세요. (클립보드 붙여넣기 Ctrl+V 지원, 자동 1600px 최적화)</p>
 
             <div class="photo-slots-grid">
@@ -380,6 +409,7 @@
                   <input type="file" accept="image/*" class="file-input-photo" data-index="1" style="display: none;">
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </form>
@@ -1096,13 +1126,17 @@
             <summary>1. 시작하기 (교육 회차 · 세션 관리)</summary>
             <div class="guide-item-body">
               <p>교육 1회차는 1개의 세션으로 저장됩니다. 갑지 작성 탭 상단의 드롭다운에서 회차를 전환하고, <strong>+ 새 교육</strong>, <strong>복제</strong>, <strong>삭제</strong> 버튼으로 관리할 수 있습니다. <strong>복제</strong> 옆 <code>▾</code> 메뉴로 다음 날(+1일)이나 다음 주(+7일) 날짜로 바로 복제할 수도 있습니다. 회차 이름을 비워 두면 날짜와 교육종류 기준으로 자동 이름이 부여되며, 같은 날 여러 회차를 만들면 <code>· 1회차</code>, <code>· 2회차</code> 순으로 자동 구분됩니다.</p>
-              <p><strong>교육시간 법정 기준 점검:</strong> 본 교육 시간 표기 아래 도우미는 [별표 4] 기준 참고용이며 최종 판단은 사업주 책임입니다(영 별표 1 등 1/2 감경 규정은 미반영).</p>
             </div>
           </details>
           <details class="guide-item">
-            <summary>2. 갑지 작성 (신규채용 · 특별교육 · MSDS · 현장사진)</summary>
+            <summary>2. 갑지 작성 (교육 종류 · 참석자 명단 · MSDS · 현장사진)</summary>
             <div class="guide-item-body">
-              <p>교육종류(신규채용자교육 / 작업내용 변경 시 교육 / 특수형태근로종사자 / 근로자 정기교육 / 관리감독자교육 / 위험작업 특별교육)를 선택하고, 위험작업 특별교육 선택 시 작업 목록 상단의 <strong>특수형태근로종사자 대상(제95조 나목) 표시</strong> 옵션으로 갑지에 <code>(특수형태근로)</code>를 부기할 수 있습니다. 특별교육일 때는 검색창과 체크목록으로 해당 공종(40종)을 선택합니다. MSDS 갑지 <code>[기타물질]</code>은 공종 선택 칩(기타·공통 포함)으로 골라 넣거나 직접 입력할 수 있으며, 3줄 가드로 출력 분량을 미리 확인할 수 있습니다. 현장사진 2장은 드래그앤드롭·파일 선택 외에도 <strong>갑지 작성</strong> 탭에서 <code>Ctrl+V</code>로 바로 붙여넣을 수 있습니다(다른 탭에서는 동작하지 않습니다).</p>
+              <p><strong>교육 종류(6종):</strong> <strong>신규채용자교육</strong>과 <strong>작업내용 변경 시 교육</strong>은 [별표 5] 제1호 다목 11항목을 공용하고, <strong>근로자 정기교육</strong>·<strong>관리감독자교육</strong>은 해당 법정 내용을 출력합니다. <strong>특수형태근로종사자</strong>는 최초 노무제공 시 교육으로 갑지 신규채용 줄에 <code>(특수형태근로)</code>가 부기되며, <strong>위험작업 특별교육</strong> 선택 시 40종 작업 선택과 <strong>특수형태근로종사자 대상(제95조 나목) 표시</strong> 옵션을 지원합니다.</p>
+              <p><strong>[기타 현장 추가]:</strong> 입력 내용은 자유롭게 편집할 수 있으며, <strong>갑지에 [기타 현장 추가] 칸 출력</strong>(출력 포함) 체크를 해제하거나 칸을 비우면 갑지에 출력되지 않습니다(신규채용·작업내용 변경 시 교육은 기존 6항목이 기본값입니다).</p>
+              <p><strong>참석자 명단:</strong> <strong>설정</strong> 탭의 <strong>근로자 명단</strong>에 근로자를 등록해 두면 갑지 탭 <code>참석자 명단</code>에서 회차별로 체크해 참석 인원을 자동 계산할 수 있습니다(체크 시 입력칸 자동 잠김). <strong>참석자 명단 쪽 출력</strong>을 켜면 서명란이 있는 A4 명단 시트(쪽당 25행, 수기 빈 줄 0~30줄)가 MSDS 뒤에 추가됩니다.</p>
+              <p><strong>교육시간 점검:</strong> 본 교육 시간 표기 아래 도우미에서 <strong>대상 구분</strong>과 <code>단기간·간헐적 작업</code> 여부를 선택하면 [별표 4] 기준 법정 최소 시간을 안내하며, 미달 시 인쇄 전 점검에서 경고합니다(참고용이며 영 별표 1 등 1/2 감경은 미반영, 정기·관리감독자 정기교육은 누적 기준 안내만 표시).</p>
+              <p><strong>MSDS · 현장사진:</strong> MSDS 갑지 <code>[기타물질]</code>은 공종 선택 칩(기타·공통 포함 24종)으로 골라 넣거나 직접 입력할 수 있으며, 3줄 가드로 출력 분량을 미리 확인할 수 있습니다. 현장사진 2장은 드래그앤드롭·파일 선택 외에도 <strong>갑지 작성</strong> 탭에서 <code>Ctrl+V</code>로 바로 붙여넣을 수 있습니다(다른 탭에서는 동작하지 않습니다).</p>
+              <p>각 카드 제목을 누르면 접고 펼 수 있으며 상태는 저장됩니다.</p>
             </div>
           </details>
           <details class="guide-item">
@@ -1126,13 +1160,13 @@
           <details class="guide-item">
             <summary>6. 인쇄 · PDF 저장 (인쇄 전 점검)</summary>
             <div class="guide-item-body">
-              <p>상단 <strong>🖨️ A4 인쇄 / PDF</strong> 또는 우측 미리보기 패널의 <strong>🖨️ 인쇄</strong>를 누르면 누락 항목이 있을 때 인쇄 전 점검 창이 먼저 안내됩니다. PDF 파일로 보관하려면 <strong>📄 PDF로 저장</strong>을 누르면 <code>날짜_현장명_교육종류.pdf</code> 파일명이 자동 제안됩니다.</p>
+              <p>인쇄 시 <strong>갑지 → MSDS → 참석자 명단 → 교안 → 첨부 → 증빙</strong> 순서로 출력됩니다. 상단 <strong>🖨️ A4 인쇄 / PDF</strong> 또는 우측 미리보기 패널의 <strong>🖨️ 인쇄</strong>를 누르면 누락 항목(시간 미입력·참석 인원·특별교육 작업 미선택·참석자 명단 비어 있음·교육시간 법정 최소 미달 등)이 있을 때 인쇄 전 점검 창이 먼저 안내됩니다. PDF 파일로 보관하려면 <strong>📄 PDF로 저장</strong>을 누르면 <code>날짜_현장명_교육종류.pdf</code> 파일명이 자동 제안됩니다.</p>
             </div>
           </details>
           <details class="guide-item">
             <summary>7. 세션 저장 · 불러오기 (.nwsession)</summary>
             <div class="guide-item-body">
-              <p><strong>💾 세션 저장</strong>을 누르면 현재 회차의 입력 내용·현장사진·첨부 서명·증빙·연결 교안까지 단일 <code>.nwsession</code> 파일로 내보냅니다. 다른 PC나 동료에게 전달해 <strong>📂 불러오기</strong>로 열면 기존 회차를 덮어쓰지 않고 새 회차로 추가됩니다.</p>
+              <p><strong>💾 세션 저장</strong>을 누르면 현재 회차의 입력 내용·현장사진·첨부 서명·증빙·연결 교안까지 단일 <code>.nwsession</code> 파일로 내보냅니다. 다른 PC나 동료에게 전달해 <strong>📂 불러오기</strong>로 열면 기존 회차를 덮어쓰지 않고 새 회차로 추가됩니다. 참석자 명단을 선택한 회차는 해당 참석자의 성명·직종이 파일에 포함되므로 외부 전달 시 개인정보에 유의하세요.</p>
             </div>
           </details>
           <details class="guide-item">
@@ -1150,7 +1184,7 @@
           <details class="guide-item">
             <summary>10. 자주 묻는 질문 / 문제 해결</summary>
             <div class="guide-item-body">
-              <p>① 인쇄 시 빨간 원이나 색상이 빠진다면 인쇄 대화상자에서 '배경 그래픽' 옵션을 켜 주세요.<br>② 증빙 사진 탭에서 붙여넣은 사진은 증빙 목록에만 들어가며 갑지 현장사진에는 들어가지 않습니다.<br>③ 프로그램 표시 이름이 <strong>Minos SafeFlow</strong>로 바뀌어도 기존 데이터 폴더는 그대로 유지됩니다.</p>
+              <p>① 인쇄 시 빨간 원이나 색상이 빠진다면 인쇄 대화상자에서 '배경 그래픽' 옵션을 켜 주세요.<br>② 증빙 사진 탭에서 붙여넣은 사진은 증빙 목록에만 들어가며 갑지 현장사진에는 들어가지 않습니다.<br>③ 프로그램 표시 이름이 <strong>Minos SafeFlow</strong>로 바뀌어도 기존 데이터 폴더는 그대로 유지됩니다.<br>④ <strong>참석 인원 칸이 잠겨요:</strong> <code>참석자 명단</code>에서 1명 이상 선택하면 선택 수로 자동 계산되어 입력칸이 잠깁니다. 모두 선택 해제하면 수동 입력으로 돌아옵니다.<br>⑤ <strong><code>[기타 현장 추가]</code>가 인쇄되지 않아요:</strong> <strong>갑지에 [기타 현장 추가] 칸 출력</strong> 체크가 꺼져 있거나 입력칸이 비어 있으면 해당 블록을 출력하지 않습니다.</p>
             </div>
           </details>
         </div>

@@ -24,7 +24,8 @@ const appState = {
     contentZoom: 1.0,
     backupDir: "",
     autoBackup: true,
-    lastBackupAt: ""
+    lastBackupAt: "",
+    gapjiCollapsed: { c1: false, c2: false, c3: false, c4: false }
   },
   stamps: {
     charge: "sample_stamp_1.png",
@@ -69,13 +70,14 @@ const appState = {
 
 // 신규채용자교육 [기타 현장 추가] 기본 문구 (법령 개정으로 구 6항목 이관)
 const NEWHIRE_DEFAULT_EXTRA = "- 작업환경의 점검 요령과 방법에 관한 사항\n- 붕괴 방지용 구조물 설치 및 안전작업 방법에 관한 사항\n- 재료의 운반 및 취급·설치의 안전기준에 관한 사항\n- 보호구의 종류 및 사용에 관한 사항\n- 소화설비의 설치장소 및 사용방법에 관한 사항\n- 그 밖에 안전·보건관리에 필요한 사항";
+const LEGACY_EXTRA_GUIDE_TEXT = "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.";
 
 // 법적 문구 저장 객체 (data/legal_texts.json 단일 소스에서 로드)
 let legalTexts = {
   newhire: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: NEWHIRE_DEFAULT_EXTRA, color: "blue" },
-  contractor: { title: "[법적 필수 교육내용]", intro: "", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.", color: "blue" },
-  regular: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.", color: "blue" },
-  supervisor: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.", color: "blue" },
+  contractor: { title: "[법적 필수 교육내용]", intro: "", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "", color: "blue" },
+  regular: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "", color: "blue" },
+  supervisor: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "", color: "blue" },
   msds: { title: "[법적 필수 교육내용]", items: [], extra: "" },
   special: { title: "[법적 필수 교육내용]" }
 };
@@ -330,6 +332,7 @@ async function initApp() {
     initWorkersAndRosterEvents();
     initEduHoursEvents();
     initMsdsPresetsEvents();
+    initGapjiCollapsibleCards();
 
     const settingsForm = document.getElementById("settings-form");
     if (settingsForm) settingsForm.addEventListener("submit", handleSaveSettings);
@@ -716,9 +719,13 @@ async function loadAndApplyState() {
           s.lessonSelected = [];
         }
 
-        // NW-37: [기타 현장 추가] 출력 여부 기본값 보정 (기존 세션 호환, extraNote는 마이그레이션하지 않음)
+        // NW-37: [기타 현장 추가] 출력 여부 기본값 보정
         if (typeof s.showExtra !== "boolean") {
           s.showExtra = true;
+        }
+        // NW-47: 구버전 입력 안내 문구가 extraNote 에 저장된 경우 빈 문자열로 정리
+        if (typeof s.extraNote === "string" && s.extraNote.trim() === LEGACY_EXTRA_GUIDE_TEXT) {
+          s.extraNote = "";
         }
         // NW-39: 특수형태근로종사자 특별교육 표시 옵션 기본값 보정
         if (typeof s.contractorSpecial !== "boolean") {
@@ -861,6 +868,10 @@ async function loadAndApplyState() {
 
     // NW-42: 설정 탭 근로자 명단 렌더링
     renderWorkersSettingsUI();
+
+    // NW-49: 갑지 카드 접기 상태 복원
+    normalizeGapjiCollapsedSettings();
+    applyGapjiCollapsedState();
 
     // NW-15: 가운데 화면 배율 복원
     const savedZoom = appState.settings?.contentZoom;
@@ -1067,6 +1078,9 @@ function applyCurrentSessionToForm() {
   // NW-45: MSDS 공종 프리셋 칩 및 3줄 가드 동기화
   syncMsdsPresetChipsFromTextarea();
   updateMsdsLineGuard();
+
+  // NW-49: 접힌 카드 한 줄 요약 갱신
+  updateGapjiCardSummaries(session);
 }
 
 function updateLegalTextPreviewBox(session) {
@@ -1276,7 +1290,9 @@ function initFormChangeEvents() {
 
 let saveDebounceTimer = null;
 function onSessionDataChanged() {
-  updateEduHoursHelperUI(getCurrentSession());
+  const currSess = getCurrentSession();
+  updateEduHoursHelperUI(currSess);
+  updateGapjiCardSummaries(currSess);
   renderAllPreviews();
   updatePreflightBadge();
 
@@ -1486,6 +1502,12 @@ function showPreflightModal(issues, onProceed) {
       if (issue.fieldId) {
         const field = document.getElementById(issue.fieldId);
         if (field) {
+          // NW-49: 접힌 카드 안에 있는 항목이면 먼저 펼친 뒤 포커스
+          const collapsedCard = field.closest(".card-collapsible.is-collapsed");
+          if (collapsedCard) {
+            const cKey = collapsedCard.getAttribute("data-card-key");
+            if (cKey) setGapjiCardCollapsed(cKey, false);
+          }
           setTimeout(() => {
             field.focus();
             field.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -2387,9 +2409,10 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
   } else if (session.eduType === "newhire" || session.eduType === "workchange") {
     // 신규채용자 교육 / 작업내용 변경 시 교육 내용 (별표5 제1호 다목 11항목 공용)
     const nhData = legalTexts.newhire;
-    const extraBlock = showExtra
+    const nhExtraVal = (typeof session.extraNote === "string") ? session.extraNote : (nhData.defaultExtra || "");
+    const extraBlock = (showExtra && nhExtraVal.trim())
       ? `<div class="extra-section-title">${escapeHtml(nhData.extraTitle || "[기타 현장 추가]")}</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || nhData.defaultExtra || "")}</div>`
+      <div class="extra-section-content">${escapeHtml(nhExtraVal)}</div>`
       : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(nhData.title || "[법적 필수 교육내용]")}</div>
@@ -2401,9 +2424,10 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
   } else if (session.eduType === "regular") {
     // 근로자 정기교육 내용 (별표5 제1호 가목 8항목)
     const rgData = legalTexts.regular || {};
-    const extraBlock = showExtra
+    const rgExtraVal = (typeof session.extraNote === "string") ? session.extraNote : "";
+    const extraBlock = (showExtra && rgExtraVal.trim())
       ? `<div class="extra-section-title">${escapeHtml(rgData.extraTitle || "[기타 현장 추가]")}</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || rgData.defaultExtra || "")}</div>`
+      <div class="extra-section-content">${escapeHtml(rgExtraVal)}</div>`
       : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(rgData.title || "[법적 필수 교육내용]")}</div>
@@ -2418,9 +2442,10 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
     const introBlock = ctData.intro
       ? `<div class="legal-intro-text" style="font-size: 0.9em; color: #334155; margin: 1pt 0 3pt; line-height: 1.3;">${escapeHtml(ctData.intro)}</div>`
       : "";
-    const extraBlock = showExtra
+    const ctExtraVal = (typeof session.extraNote === "string") ? session.extraNote : "";
+    const extraBlock = (showExtra && ctExtraVal.trim())
       ? `<div class="extra-section-title">${escapeHtml(ctData.extraTitle || "[기타 현장 추가]")}</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || ctData.defaultExtra || "")}</div>`
+      <div class="extra-section-content">${escapeHtml(ctExtraVal)}</div>`
       : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(ctData.title || "[법적 필수 교육내용]")}</div>
@@ -2433,9 +2458,10 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
   } else if (session.eduType === "supervisor") {
     // 관리감독자 정기교육 내용 (별표5 1의2 가목 13항목)
     const svData = legalTexts.supervisor || {};
-    const extraBlock = showExtra
+    const svExtraVal = (typeof session.extraNote === "string") ? session.extraNote : "";
+    const extraBlock = (showExtra && svExtraVal.trim())
       ? `<div class="extra-section-title">${escapeHtml(svData.extraTitle || "[기타 현장 추가]")}</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || svData.defaultExtra || "")}</div>`
+      <div class="extra-section-content">${escapeHtml(svExtraVal)}</div>`
       : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(svData.title || "[법적 필수 교육내용]")}</div>
@@ -2483,9 +2509,10 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
       }
     }
 
-    const extraBlock = showExtra
+    const spExtraVal = (typeof session.extraNote === "string") ? session.extraNote : "";
+    const extraBlock = (showExtra && spExtraVal.trim())
       ? `<div class="extra-section-title">[기타 현장 추가]</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || "")}</div>`
+      <div class="extra-section-content">${escapeHtml(spExtraVal)}</div>`
       : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(sp.title || "[법적 필수 교육내용]")}</div>
@@ -7642,6 +7669,9 @@ async function importSessionPackage(obj) {
   if (!Array.isArray(newSession.attachOverlays)) newSession.attachOverlays = [];
   if (!Array.isArray(newSession.lessonSelected)) newSession.lessonSelected = [];
   if (typeof newSession.showExtra !== "boolean") newSession.showExtra = true;
+  if (typeof newSession.extraNote === "string" && newSession.extraNote.trim() === LEGACY_EXTRA_GUIDE_TEXT) {
+    newSession.extraNote = "";
+  }
   if (typeof newSession.contractorSpecial !== "boolean") newSession.contractorSpecial = false;
   if (typeof newSession.includeRoster !== "boolean") newSession.includeRoster = false;
   newSession.rosterExtraBlank = (Number.isInteger(newSession.rosterExtraBlank) && newSession.rosterExtraBlank >= 0 && newSession.rosterExtraBlank <= 30)
@@ -8722,4 +8752,150 @@ function initMsdsPresetsEvents() {
       setStatus("1000자 제한으로 일부 물질을 추가하지 않았습니다.", true);
     }
   });
+}
+
+// ==========================================================================
+// NW-49: 갑지 작성 탭 카드 접기/펴기 & 한 줄 요약
+// ==========================================================================
+function normalizeGapjiCollapsedSettings() {
+  if (!appState.settings || typeof appState.settings !== "object") {
+    appState.settings = {};
+  }
+  const raw = appState.settings.gapjiCollapsed;
+  const def = { c1: false, c2: false, c3: false, c4: false };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    appState.settings.gapjiCollapsed = def;
+    return;
+  }
+  appState.settings.gapjiCollapsed = {
+    c1: raw.c1 === true,
+    c2: raw.c2 === true,
+    c3: raw.c3 === true,
+    c4: raw.c4 === true
+  };
+}
+
+function applyGapjiCollapsedState() {
+  normalizeGapjiCollapsedSettings();
+  const stateMap = appState.settings.gapjiCollapsed;
+  document.querySelectorAll("#gapji-form .card-collapsible").forEach((card) => {
+    const key = card.getAttribute("data-card-key");
+    if (!key) return;
+    const isCol = stateMap[key] === true;
+    card.classList.toggle("is-collapsed", isCol);
+    const title = card.querySelector(".card-title");
+    if (title) title.setAttribute("aria-expanded", isCol ? "false" : "true");
+    const arrow = card.querySelector(".card-collapse-arrow");
+    if (arrow) arrow.textContent = isCol ? "▸" : "▾";
+  });
+}
+
+let collapseSaveTimer = null;
+function scheduleGapjiCollapseSave() {
+  clearTimeout(collapseSaveTimer);
+  collapseSaveTimer = setTimeout(async () => {
+    try {
+      await tauriInvoke("save_state", { json: JSON.stringify(appState, null, 2) });
+    } catch (err) {
+      console.warn("[NW-49] 접기 상태 저장 경고:", err);
+    }
+  }, 200);
+}
+
+function setGapjiCardCollapsed(key, collapsed) {
+  normalizeGapjiCollapsedSettings();
+  if (!(key in appState.settings.gapjiCollapsed)) return;
+  appState.settings.gapjiCollapsed[key] = Boolean(collapsed);
+  applyGapjiCollapsedState();
+  scheduleGapjiCollapseSave();
+}
+
+function updateGapjiCardSummaries(session) {
+  const s = session || getCurrentSession();
+  if (!s) return;
+
+  const s1 = document.getElementById("card-summary-c1");
+  if (s1) {
+    const label = getEduTypeLabelText(s);
+    s1.textContent = (s.includeMsds !== false) ? `${label} · MSDS 동반` : label;
+  }
+
+  const s2 = document.getElementById("card-summary-c2");
+  if (s2) {
+    const parts = [];
+    if (s.date) parts.push(s.date);
+    if (s.headcount) parts.push(`${s.headcount}명`);
+    if (s.timeText) parts.push(s.timeText);
+    s2.textContent = parts.join(" · ");
+  }
+
+  const s3 = document.getElementById("card-summary-c3");
+  if (s3) {
+    let legalTxt = "";
+    if (s.eduType === "special") {
+      const cnt = Array.isArray(s.specialWorks) ? s.specialWorks.length : 0;
+      legalTxt = `특별교육 ${cnt}종`;
+    } else if (s.eduType === "contractor") {
+      legalTxt = `법정 ${(legalTexts.contractor?.items || []).length || 14}항목`;
+    } else if (s.eduType === "regular") {
+      legalTxt = `법정 ${(legalTexts.regular?.items || []).length || 8}항목`;
+    } else if (s.eduType === "supervisor") {
+      legalTxt = `법정 ${(legalTexts.supervisor?.items || []).length || 13}항목`;
+    } else {
+      legalTxt = `법정 ${(legalTexts.newhire?.items || []).length || 11}항목`;
+    }
+    const extraVal = (s.eduType === "newhire" || s.eduType === "workchange")
+      ? ((typeof s.extraNote === "string") ? s.extraNote : (legalTexts.newhire?.defaultExtra || ""))
+      : (typeof s.extraNote === "string" ? s.extraNote : "");
+    const hasExtraOut = (s.showExtra !== false) && Boolean(extraVal.trim());
+    s3.textContent = hasExtraOut ? `${legalTxt} · 기타 현장 추가 출력` : `${legalTxt} · 기타 미출력`;
+  }
+
+  const s4 = document.getElementById("card-summary-c4");
+  if (s4) {
+    const photoCount = Array.isArray(s.photos) ? s.photos.filter(Boolean).length : 0;
+    s4.textContent = `사진 ${photoCount}장`;
+  }
+}
+
+function initGapjiCollapsibleCards() {
+  document.querySelectorAll("#gapji-form .card-collapsible").forEach((card) => {
+    const key = card.getAttribute("data-card-key");
+    const title = card.querySelector(".card-title");
+    if (!key || !title) return;
+
+    const toggle = () => {
+      normalizeGapjiCollapsedSettings();
+      const next = !appState.settings.gapjiCollapsed[key];
+      setGapjiCardCollapsed(key, next);
+    };
+
+    title.addEventListener("click", toggle);
+    title.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
+  });
+
+  const btnAllCollapse = document.getElementById("btn-gapji-collapse-all");
+  if (btnAllCollapse) {
+    btnAllCollapse.addEventListener("click", () => {
+      normalizeGapjiCollapsedSettings();
+      appState.settings.gapjiCollapsed = { c1: true, c2: true, c3: true, c4: true };
+      applyGapjiCollapsedState();
+      scheduleGapjiCollapseSave();
+    });
+  }
+
+  const btnAllExpand = document.getElementById("btn-gapji-expand-all");
+  if (btnAllExpand) {
+    btnAllExpand.addEventListener("click", () => {
+      normalizeGapjiCollapsedSettings();
+      appState.settings.gapjiCollapsed = { c1: false, c2: false, c3: false, c4: false };
+      applyGapjiCollapsedState();
+      scheduleGapjiCollapseSave();
+    });
+  }
 }
