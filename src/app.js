@@ -37,7 +37,7 @@ const appState = {
       id: "session_1",
       name: "2026-11-02 신규채용자교육",
       category: "안전",
-      eduType: "newhire", // "newhire" | "special"
+      eduType: "newhire", // "newhire" | "workchange" | "contractor" | "regular" | "supervisor" | "special"
       specialWorks: [],
       date: "2026-11-02",
       place: "안전교육장",
@@ -45,8 +45,15 @@ const appState = {
       timeText: "2시간(08:00~10:00)",
       msdsTimeText: "1시간(10:00~11:00)",
       includeMsds: true,
+      showExtra: true,
+      contractorSpecial: false,
+      attendeeIds: [],
+      includeRoster: false,
+      rosterExtraBlank: 0,
+      workerClass: "daily",
+      shortTermWork: false,
       photos: ["sample_photo_1.jpg", "sample_photo_2.jpg"],
-      extraNote: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.",
+      extraNote: "- 작업환경의 점검 요령과 방법에 관한 사항\n- 붕괴 방지용 구조물 설치 및 안전작업 방법에 관한 사항\n- 재료의 운반 및 취급·설치의 안전기준에 관한 사항\n- 보호구의 종류 및 사용에 관한 사항\n- 소화설비의 설치장소 및 사용방법에 관한 사항\n- 그 밖에 안전·보건관리에 필요한 사항",
       selectedAttaches: [],
       attachOverlays: [],
       lessonSelected: []
@@ -56,12 +63,19 @@ const appState = {
   customAttaches: [],
   nextCustomAttachId: 1001,
   hiddenAttachIds: [],
-  attachLayoutPresets: []
+  attachLayoutPresets: [],
+  workers: []
 };
+
+// 신규채용자교육 [기타 현장 추가] 기본 문구 (법령 개정으로 구 6항목 이관)
+const NEWHIRE_DEFAULT_EXTRA = "- 작업환경의 점검 요령과 방법에 관한 사항\n- 붕괴 방지용 구조물 설치 및 안전작업 방법에 관한 사항\n- 재료의 운반 및 취급·설치의 안전기준에 관한 사항\n- 보호구의 종류 및 사용에 관한 사항\n- 소화설비의 설치장소 및 사용방법에 관한 사항\n- 그 밖에 안전·보건관리에 필요한 사항";
 
 // 법적 문구 저장 객체 (data/legal_texts.json 단일 소스에서 로드)
 let legalTexts = {
-  newhire: { title: "[법적 필수 교육내용]", items: [], defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능." },
+  newhire: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: NEWHIRE_DEFAULT_EXTRA, color: "blue" },
+  contractor: { title: "[법적 필수 교육내용]", intro: "", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.", color: "blue" },
+  regular: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.", color: "blue" },
+  supervisor: { title: "[법적 필수 교육내용]", items: [], extraTitle: "[기타 현장 추가]", defaultExtra: "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.", color: "blue" },
   msds: { title: "[법적 필수 교육내용]", items: [], extra: "" },
   special: { title: "[법적 필수 교육내용]" }
 };
@@ -72,6 +86,12 @@ let specialEduData = {
   priority_job_nos: [],
   works: []
 };
+
+// NW-43: 교육시간 법정 기준 데이터 (data/edu_hours.json 단일 소스에서 로드, 실패 시 null)
+let eduHoursData = null;
+
+// NW-45: MSDS 공종별 프리셋 데이터 (data/msds_presets.json 단일 소스에서 로드, 실패 시 null)
+let msdsPresetsData = null;
 
 // Tauri Invoke 브릿지
 async function tauriInvoke(cmd, args = {}) {
@@ -192,7 +212,15 @@ function getSessionDisplayName(session, allSessions) {
 
   // 3. 교육 종류 및 특별교육 라벨
   let eduLabel = "신규채용교육";
-  if (session.eduType === "special") {
+  if (session.eduType === "workchange") {
+    eduLabel = "작업내용변경교육";
+  } else if (session.eduType === "contractor") {
+    eduLabel = "특수형태근로종사자교육";
+  } else if (session.eduType === "regular") {
+    eduLabel = "근로자정기교육";
+  } else if (session.eduType === "supervisor") {
+    eduLabel = "관리감독자교육";
+  } else if (session.eduType === "special") {
     const specialWorks = Array.isArray(session.specialWorks) ? session.specialWorks : [];
     if (specialWorks.length === 0) {
       eduLabel = "특별교육";
@@ -259,8 +287,15 @@ function createDefaultSession() {
     msdsTimeText: "1시간(10:00~11:00)",
     includeMsds: true,
     includeCommonEdu: true,
+    showExtra: true,
+    contractorSpecial: false,
+    attendeeIds: [],
+    includeRoster: false,
+    rosterExtraBlank: 0,
+    workerClass: "daily",
+    shortTermWork: false,
     photos: ["", ""],
-    extraNote: legalTexts.newhire?.defaultExtra || "- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능.",
+    extraNote: legalTexts.newhire?.defaultExtra || NEWHIRE_DEFAULT_EXTRA,
     selectedAttaches: [],
     attachOverlays: [],
     lessonSelected: [],
@@ -292,6 +327,9 @@ async function initApp() {
     initPreflightEvents();
     initBackupEvents();
     initSessionPackageEvents();
+    initWorkersAndRosterEvents();
+    initEduHoursEvents();
+    initMsdsPresetsEvents();
 
     const settingsForm = document.getElementById("settings-form");
     if (settingsForm) settingsForm.addEventListener("submit", handleSaveSettings);
@@ -331,6 +369,25 @@ async function loadLegalTexts() {
     console.error("special_edu.json 로드 에러:", err);
   }
 
+  try {
+    const resHours = await fetch("data/edu_hours.json");
+    if (!resHours.ok) throw new Error("edu_hours.json 로드 실패");
+    eduHoursData = await resHours.json();
+  } catch (err) {
+    eduHoursData = null;
+    console.warn("[NW-43] edu_hours.json 로드 실패 (점검 기능 비활성):", err);
+  }
+
+  try {
+    const resPresets = await fetch("data/msds_presets.json");
+    if (!resPresets.ok) throw new Error("msds_presets.json 로드 실패");
+    msdsPresetsData = await resPresets.json();
+  } catch (err) {
+    msdsPresetsData = null;
+    console.warn("[NW-45] msds_presets.json 로드 실패 (프리셋 숨김):", err);
+  }
+  renderMsdsPresetChips();
+
   renderSpecialWorksCheckboxList();
   initSpecialWorksControls();
 }
@@ -354,6 +411,15 @@ function initSpecialWorksControls() {
       const current = getCurrentSession();
       current.includeCommonEdu = commonEduChk.checked;
       updateLegalTextPreviewBox(current); // NW-11: 공통 교육 체크 변경 시 법정 교육내용 박스 즉시 갱신
+      onSessionDataChanged();
+    });
+  }
+
+  const contractorSpecialChk = document.getElementById("gapji-contractorSpecial");
+  if (contractorSpecialChk) {
+    contractorSpecialChk.addEventListener("change", () => {
+      const current = getCurrentSession();
+      current.contractorSpecial = contractorSpecialChk.checked;
       onSessionDataChanged();
     });
   }
@@ -481,10 +547,12 @@ function createWorkCheckboxItem(work, isPriority) {
       if (!current.specialWorks.includes(work.id)) {
         current.specialWorks.push(work.id);
       }
-      // 기타 교육내용(손다침 예방 등) 초기 제안 문구 자동 설정 (빈 값일 때만)
+      // 기타 교육내용(손다침 예방 등) 초기 제안 문구 자동 설정 (빈 값 또는 기본값 상태일 때만)
       if (work.etc && work.etc.length > 0) {
         const extraNoteInput = document.getElementById("gapji-extraNote");
-        if (extraNoteInput && (!current.extraNote || current.extraNote.trim() === "" || current.extraNote.includes("현장 여건에 맞게"))) {
+        const nhDefault = (legalTexts.newhire?.defaultExtra || NEWHIRE_DEFAULT_EXTRA).trim();
+        const trimmedExtra = (current.extraNote || "").trim();
+        if (extraNoteInput && (!trimmedExtra || trimmedExtra.includes("현장 여건에 맞게") || trimmedExtra === nhDefault || trimmedExtra === NEWHIRE_DEFAULT_EXTRA.trim())) {
           const suggested = work.etc.join("\n");
           current.extraNote = suggested;
           extraNoteInput.value = suggested;
@@ -648,6 +716,15 @@ async function loadAndApplyState() {
           s.lessonSelected = [];
         }
 
+        // NW-37: [기타 현장 추가] 출력 여부 기본값 보정 (기존 세션 호환, extraNote는 마이그레이션하지 않음)
+        if (typeof s.showExtra !== "boolean") {
+          s.showExtra = true;
+        }
+        // NW-39: 특수형태근로종사자 특별교육 표시 옵션 기본값 보정
+        if (typeof s.contractorSpecial !== "boolean") {
+          s.contractorSpecial = false;
+        }
+
         // NW-26: 구버전 기본 세션 이름("새 안전교육 회차")은 빈 문자열("")로 정규화하여 자동 이름 적용
         if (s.name === "새 안전교육 회차") {
           s.name = "";
@@ -678,6 +755,17 @@ async function loadAndApplyState() {
       // 존재하지 않는 교안 id 정리
       appState.sessions.forEach((s) => {
         s.lessonSelected = (s.lessonSelected || []).filter((lid) => appState.lessons.some((l) => l.id === lid));
+        // NW-42: 세션별 참석자 명단 필드 보정
+        s.attendeeIds = Array.isArray(s.attendeeIds)
+          ? s.attendeeIds.filter((id) => typeof id === "string" && validWorkerIds.has(id)).slice(0, 500)
+          : [];
+        if (typeof s.includeRoster !== "boolean") s.includeRoster = false;
+        s.rosterExtraBlank = (Number.isInteger(s.rosterExtraBlank) && s.rosterExtraBlank >= 0 && s.rosterExtraBlank <= 30)
+          ? s.rosterExtraBlank
+          : 0;
+        // NW-43: 교육시간 대상 구분/단기·간헐 작업 보정
+        if (!["daily", "short", "other"].includes(s.workerClass)) s.workerClass = "daily";
+        if (typeof s.shortTermWork !== "boolean") s.shortTermWork = false;
       });
 
       // NW-32: 사용자 추가 첨부 서식 및 숨김 내장 서식 보정
@@ -703,6 +791,22 @@ async function loadAndApplyState() {
       if (typeof rebuildAttachList === "function") {
         rebuildAttachList();
       }
+
+      // NW-42: 근로자 명단 보정 (최대 500명)
+      if (Array.isArray(parsed.workers)) {
+        const seenIds = new Set();
+        appState.workers = parsed.workers
+          .map((w) => normalizeWorkerEntry(w))
+          .filter((w) => {
+            if (!w || seenIds.has(w.id)) return false;
+            seenIds.add(w.id);
+            return true;
+          })
+          .slice(0, 500);
+      } else {
+        appState.workers = [];
+      }
+      const validWorkerIds = new Set(appState.workers.map((w) => w.id));
 
       // NW-34: 첨부 배치 프리셋 보정 (최대 20개)
       if (Array.isArray(parsed.attachLayoutPresets)) {
@@ -754,6 +858,9 @@ async function loadAndApplyState() {
     if (appState.settings?.theme) {
       applyTheme(appState.settings.theme, false);
     }
+
+    // NW-42: 설정 탭 근로자 명단 렌더링
+    renderWorkersSettingsUI();
 
     // NW-15: 가운데 화면 배율 복원
     const savedZoom = appState.settings?.contentZoom;
@@ -882,6 +989,10 @@ function applyCurrentSessionToForm() {
   if (commonEduChk) {
     commonEduChk.checked = (session.includeCommonEdu !== false);
   }
+  const contractorSpecialChk = document.getElementById("gapji-contractorSpecial");
+  if (contractorSpecialChk) {
+    contractorSpecialChk.checked = (session.contractorSpecial === true);
+  }
 
   // 특별교육 경고 및 뱃지 갱신
   updateSpecialWorksStatusUI(session);
@@ -893,6 +1004,14 @@ function applyCurrentSessionToForm() {
   const msdsTimeGroup = document.getElementById("msds-time-group");
   if (msdsTimeGroup) {
     msdsTimeGroup.style.display = (session.includeMsds !== false) ? "flex" : "none";
+  }
+  const msdsExtraGroup = document.getElementById("msds-extra-group");
+  if (msdsExtraGroup) {
+    msdsExtraGroup.style.display = (session.includeMsds !== false) ? "block" : "none";
+  }
+  const msdsExtraInput = document.getElementById("gapji-msdsExtra");
+  if (msdsExtraInput) {
+    msdsExtraInput.value = (typeof session.msdsExtra === "string") ? session.msdsExtra : (legalTexts.msds?.extra || "");
   }
 
   // 기본 정보
@@ -911,7 +1030,14 @@ function applyCurrentSessionToForm() {
   document.getElementById("gapji-timeText").value = session.timeText || "2시간(08:00~10:00)";
   document.getElementById("gapji-msdsTimeText").value = session.msdsTimeText || "1시간(10:00~11:00)";
   document.getElementById("gapji-contractor").value = session.contractor || appState.settings.contractor;
-  document.getElementById("gapji-extraNote").value = session.extraNote || "";
+  const showExtraChk = document.getElementById("gapji-showExtra");
+  const extraNoteEl = document.getElementById("gapji-extraNote");
+  const isShowExtra = session.showExtra !== false;
+  if (showExtraChk) showExtraChk.checked = isShowExtra;
+  if (extraNoteEl) {
+    extraNoteEl.value = session.extraNote || "";
+    extraNoteEl.disabled = !isShowExtra;
+  }
 
   // 법정 문구 안내 갱신
   updateLegalTextPreviewBox(session);
@@ -931,18 +1057,54 @@ function applyCurrentSessionToForm() {
 
   // NW-18: 최근 입력값 자동완성 datalist 동적 갱신
   refreshRecentValueLists();
+
+  // NW-42: 회차별 참석자 명단 UI 동기화
+  renderGapjiRosterSelector(session);
+
+  // NW-43: 교육시간 법정 기준 도우미 동기화
+  updateEduHoursHelperUI(session);
+
+  // NW-45: MSDS 공종 프리셋 칩 및 3줄 가드 동기화
+  syncMsdsPresetChipsFromTextarea();
+  updateMsdsLineGuard();
 }
 
 function updateLegalTextPreviewBox(session) {
   const box = document.getElementById("legal-text-preview");
   if (!box) return;
 
-  if (session.eduType === "newhire") {
+  if (session.eduType === "newhire" || session.eduType === "workchange") {
     const nh = legalTexts.newhire;
     box.innerHTML = `
       <div class="legal-blue">
         <strong>${escapeHtml(nh.title || "[법적 필수 교육내용]")}</strong><br>
         ${(nh.items || []).map((it) => `○ ${escapeHtml(it)}`).join("<br>")}
+      </div>
+    `;
+  } else if (session.eduType === "regular") {
+    const rg = legalTexts.regular || {};
+    box.innerHTML = `
+      <div class="legal-blue">
+        <strong>${escapeHtml(rg.title || "[법적 필수 교육내용]")}</strong><br>
+        ${(rg.items || []).map((it) => `○ ${escapeHtml(it)}`).join("<br>")}
+      </div>
+    `;
+  } else if (session.eduType === "contractor") {
+    const ct = legalTexts.contractor || {};
+    const introHtml = ct.intro ? `<div style="margin: 2px 0 4px; font-size: 0.92em; color: #334155;">${escapeHtml(ct.intro)}</div>` : "";
+    box.innerHTML = `
+      <div class="legal-blue">
+        <strong>${escapeHtml(ct.title || "[법적 필수 교육내용]")}</strong><br>
+        ${introHtml}
+        ${(ct.items || []).map((it) => `○ ${escapeHtml(it)}`).join("<br>")}
+      </div>
+    `;
+  } else if (session.eduType === "supervisor") {
+    const sv = legalTexts.supervisor || {};
+    box.innerHTML = `
+      <div class="legal-blue">
+        <strong>${escapeHtml(sv.title || "[법적 필수 교육내용]")}</strong><br>
+        ${(sv.items || []).map((it) => `○ ${escapeHtml(it)}`).join("<br>")}
       </div>
     `;
   } else if (session.eduType === "special") {
@@ -1017,6 +1179,10 @@ function initFormChangeEvents() {
       if (msdsTimeGroup) {
         msdsTimeGroup.style.display = s.includeMsds ? "flex" : "none";
       }
+      const msdsExtraGroup = document.getElementById("msds-extra-group");
+      if (msdsExtraGroup) {
+        msdsExtraGroup.style.display = s.includeMsds ? "block" : "none";
+      }
       onSessionDataChanged();
     });
   }
@@ -1061,10 +1227,56 @@ function initFormChangeEvents() {
   bindInput("gapji-msdsTimeText", "msdsTimeText");
   bindInput("gapji-contractor", "contractor");
   bindInput("gapji-extraNote", "extraNote");
+
+  const showExtraChk = document.getElementById("gapji-showExtra");
+  if (showExtraChk) {
+    showExtraChk.addEventListener("change", (e) => {
+      const s = getCurrentSession();
+      s.showExtra = e.target.checked;
+      const extraNoteEl = document.getElementById("gapji-extraNote");
+      if (extraNoteEl) extraNoteEl.disabled = !s.showExtra;
+      onSessionDataChanged();
+    });
+  }
+
+  const msdsExtraInput = document.getElementById("gapji-msdsExtra");
+  if (msdsExtraInput) {
+    msdsExtraInput.addEventListener("input", (e) => {
+      const s = getCurrentSession();
+      s.msdsExtra = e.target.value.slice(0, 1000);
+      syncMsdsPresetChipsFromTextarea();
+      onSessionDataChanged();
+    });
+  }
+
+  const btnResetMsdsExtra = document.getElementById("btn-reset-msdsExtra");
+  if (btnResetMsdsExtra) {
+    btnResetMsdsExtra.addEventListener("click", () => {
+      const s = getCurrentSession();
+      delete s.msdsExtra;
+      const el = document.getElementById("gapji-msdsExtra");
+      if (el) el.value = legalTexts.msds?.extra || "";
+      syncMsdsPresetChipsFromTextarea();
+      onSessionDataChanged();
+    });
+  }
+
+  const btnClearMsdsExtra = document.getElementById("btn-clear-msdsExtra");
+  if (btnClearMsdsExtra) {
+    btnClearMsdsExtra.addEventListener("click", () => {
+      const s = getCurrentSession();
+      s.msdsExtra = "";
+      const el = document.getElementById("gapji-msdsExtra");
+      if (el) el.value = "";
+      syncMsdsPresetChipsFromTextarea();
+      onSessionDataChanged();
+    });
+  }
 }
 
 let saveDebounceTimer = null;
 function onSessionDataChanged() {
+  updateEduHoursHelperUI(getCurrentSession());
   renderAllPreviews();
   updatePreflightBadge();
 
@@ -1131,6 +1343,30 @@ function collectPreflightIssues(session) {
   const headcount = Number(session.headcount);
   if (isNaN(headcount) || headcount <= 0) {
     issues.push({ level: "warn", message: "참석 인원이 0명 이하이거나 비어 있습니다.", fieldId: "gapji-headcount", tab: "gapji" });
+  }
+
+  // NW-42: 참석자 명단 점검 경고 2건
+  const validWorkerIds = new Set((appState.workers || []).map((w) => w.id));
+  const selectedAttendeeCount = Array.isArray(session.attendeeIds)
+    ? session.attendeeIds.filter((id) => validWorkerIds.has(id)).length
+    : 0;
+  const extraBlankCount = parseInt(session.rosterExtraBlank || 0, 10) || 0;
+  if (session.includeRoster === true && selectedAttendeeCount === 0 && extraBlankCount === 0) {
+    issues.push({ level: "warn", message: "참석자 명단 쪽 출력이 켜져 있으나 선택된 참석자와 수기 빈 줄이 모두 0입니다.", fieldId: "gapji-includeRoster", tab: "gapji" });
+  }
+  if (selectedAttendeeCount >= 1 && headcount !== selectedAttendeeCount) {
+    issues.push({ level: "warn", message: `명단 선택 인원(${selectedAttendeeCount}명)과 참석 인원(${session.headcount}명)이 다릅니다.`, fieldId: "gapji-headcount", tab: "gapji" });
+  }
+
+  // NW-43: 법정 최소 교육시간 미달 경고 (차단 아님, 정기·관리감독자 제외)
+  const eduHoursEval = evaluateEduHours(session);
+  if (eduHoursEval && eduHoursEval.isShortage) {
+    issues.push({
+      level: "warn",
+      message: `교육시간(${eduHoursEval.inputText})이 법정 최소(${eduHoursEval.minHours}시간, ${eduHoursEval.targetLabel})에 미달합니다. 대상 구분을 확인하세요.`,
+      fieldId: "gapji-timeText",
+      tab: "gapji"
+    });
   }
 
   // 3. 특별교육인데 선택 작업 0개 -> warn; 선택 작업 중 status !== "확정" -> warn
@@ -1330,24 +1566,118 @@ function initSessionToolbarEvents() {
     });
   }
 
+  // NW-41: 로컬 달력 기준 YYYY-MM-DD 날짜 이동 (+1일 / +7일)
+  const shiftIsoDateLocal = (dateStr, days) => {
+    if (typeof dateStr !== "string") return { ok: false, date: "" };
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+    if (!m) return { ok: false, date: "" };
+    const y = parseInt(m[1], 10);
+    const mon = parseInt(m[2], 10);
+    const d = parseInt(m[3], 10);
+    const dt = new Date(y, mon - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mon - 1 || dt.getDate() !== d) {
+      return { ok: false, date: "" };
+    }
+    dt.setDate(dt.getDate() + days);
+    const ny = dt.getFullYear();
+    const nmon = String(dt.getMonth() + 1).padStart(2, "0");
+    const nd = String(dt.getDate()).padStart(2, "0");
+    return { ok: true, date: `${ny}-${nmon}-${nd}` };
+  };
+
+  const cloneCurrentSessionWithShift = (days = 0) => {
+    const curr = getCurrentSession();
+    const cloned = JSON.parse(JSON.stringify(curr));
+    cloned.id = `session_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    // NW-26: 사용자 지정 이름이면 '이름 (복사본)', 자동 이름이면 빈 문자열 유지
+    if (curr.name && typeof curr.name === "string" && curr.name.trim()) {
+      cloned.name = `${curr.name.trim()} (복사본)`.slice(0, 60);
+    } else {
+      cloned.name = "";
+    }
+
+    let statusMsg = "교육 세션이 복제되었습니다.";
+    if (days > 0) {
+      const shifted = shiftIsoDateLocal(curr.date, days);
+      if (shifted.ok) {
+        cloned.date = shifted.date;
+        statusMsg = `교육 세션이 ${cloned.date}(+${days}일)로 복제되었습니다.`;
+      } else {
+        statusMsg = "날짜가 없어 날짜 이동 없이 복제했습니다.";
+      }
+    }
+
+    appState.sessions.push(cloned);
+    appState.currentSessionId = cloned.id;
+    updateSessionSelectOptions();
+    applyCurrentSessionToForm();
+    onSessionDataChanged();
+    setStatus(statusMsg, days > 0 && statusMsg.includes("날짜가 없어"));
+  };
+
   const btnClone = document.getElementById("btn-clone-session");
   if (btnClone) {
-    btnClone.addEventListener("click", () => {
-      const curr = getCurrentSession();
-      const cloned = JSON.parse(JSON.stringify(curr));
-      cloned.id = `session_${Date.now()}`;
-      // NW-26: 사용자 지정 이름이면 '이름 (복사본)', 자동 이름이면 빈 문자열 유지
-      if (curr.name && typeof curr.name === "string" && curr.name.trim()) {
-        cloned.name = `${curr.name.trim()} (복사본)`.slice(0, 60);
-      } else {
-        cloned.name = "";
+    btnClone.addEventListener("click", () => cloneCurrentSessionWithShift(0));
+  }
+
+  // NW-41: 복제 드롭다운 메뉴 (열기/닫기/키보드/바깥 클릭)
+  const cloneGroup = document.getElementById("clone-split-group");
+  const btnCloneMenu = document.getElementById("btn-clone-menu");
+  const clonePopover = document.getElementById("clone-menu-popover");
+  if (btnCloneMenu && clonePopover) {
+    const closeCloneMenu = (restoreFocus = false) => {
+      clonePopover.style.display = "none";
+      btnCloneMenu.setAttribute("aria-expanded", "false");
+      if (restoreFocus) btnCloneMenu.focus();
+    };
+    const openCloneMenu = () => {
+      clonePopover.style.display = "flex";
+      btnCloneMenu.setAttribute("aria-expanded", "true");
+      const firstItem = clonePopover.querySelector(".clone-menu-item");
+      if (firstItem) firstItem.focus();
+    };
+
+    btnCloneMenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = clonePopover.style.display !== "none";
+      if (isOpen) closeCloneMenu(false);
+      else openCloneMenu();
+    });
+
+    btnCloneMenu.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openCloneMenu();
       }
-      appState.sessions.push(cloned);
-      appState.currentSessionId = cloned.id;
-      updateSessionSelectOptions();
-      applyCurrentSessionToForm();
-      onSessionDataChanged();
-      setStatus("교육 세션이 복제되었습니다.");
+    });
+
+    clonePopover.querySelectorAll(".clone-menu-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        const shiftDays = parseInt(item.getAttribute("data-shift") || "0", 10) || 0;
+        closeCloneMenu(false);
+        cloneCurrentSessionWithShift(shiftDays);
+      });
+    });
+
+    clonePopover.addEventListener("keydown", (e) => {
+      const items = Array.from(clonePopover.querySelectorAll(".clone-menu-item"));
+      const idx = items.indexOf(document.activeElement);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeCloneMenu(true);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        items[(idx + 1) % items.length]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        items[(idx - 1 + items.length) % items.length]?.focus();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (clonePopover.style.display !== "none" && (!cloneGroup || !cloneGroup.contains(e.target))) {
+        closeCloneMenu(false);
+      }
     });
   }
 
@@ -1496,7 +1826,7 @@ function suggestPdfFileName(session) {
   const sitePart = sanitizeFileNamePart(session.siteName || (appState?.settings?.siteName) || "");
   const eduPart = session.eduType === "special"
     ? "특별교육"
-    : (session.eduType === "newhire" ? "신규채용" : "");
+    : (session.eduType === "workchange" ? "작업변경" : (session.eduType === "regular" ? "근로자정기" : (session.eduType === "contractor" ? "특수형태" : (session.eduType === "supervisor" ? "관리감독자" : (session.eduType === "newhire" ? "신규채용" : "")))));
 
   const parts = [datePart, sitePart, eduPart].filter((p) => p.length > 0 && p !== "_");
   let joined = parts.join("_").replace(/^_+|_+$/g, "");
@@ -1768,6 +2098,9 @@ async function renderAllPreviews() {
     msdsSheet.style.display = "none";
   }
 
+  // NW-42: 참석자 명단 시트 렌더링 (MSDS 뒤, 교안 앞)
+  const rosterPagesCount = renderRosterSheets(session);
+
   // NW-10: 선택된 교안 시트들 렌더링 (순서: 갑지 → MSDS → 교안 → 첨부 → 증빙)
   const lessonContainer = document.getElementById("sheets-lesson-container");
   let lessonPagesCount = 0;
@@ -1928,14 +2261,15 @@ async function renderAllPreviews() {
     }
   }
 
-  // 쪽 수 요약 갱신 (갑지 + 교안 + 첨부 + 증빙)
+  // 쪽 수 요약 갱신 (갑지 + 명단 + 교안 + 첨부 + 증빙)
   const gapjiCount = 1 + (isMsds ? 1 : 0);
   const attachCount = selectedPages.length;
-  const totalPages = gapjiCount + lessonPagesCount + attachCount + evidencePagesCount;
+  const totalPages = gapjiCount + rosterPagesCount + lessonPagesCount + attachCount + evidencePagesCount;
 
   const counter = document.getElementById("preview-page-counter");
   if (counter) {
     let summaryText = `총 ${totalPages}쪽 (갑지 ${gapjiCount}`;
+    if (rosterPagesCount > 0) summaryText += ` + 명단 ${rosterPagesCount}쪽`;
     if (lessonPagesCount > 0) summaryText += ` + 교안 ${lessonPagesCount}쪽`;
     if (attachCount > 0) summaryText += ` + 첨부 ${attachCount}장`;
     if (evidencePagesCount > 0) summaryText += ` + 증빙 ${evidencePagesCount}쪽`;
@@ -1951,6 +2285,9 @@ async function renderAllPreviews() {
   if (btnPrint2) {
     btnPrint2.textContent = `🖨️ 인쇄 (${totalPages}쪽)`;
   }
+
+  // NW-45: 실제 렌더 결과 기반 3줄 가드 갱신
+  updateMsdsLineGuard();
 }
 
 // 단일 A4 시트 HTML 렌더링 (isMsdsPage = true 면 2쪽 MSDS 갑지)
@@ -1980,25 +2317,38 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
     `;
   };
 
-  // 2. 교육종류 4행 구성 (선택된 행은 체크박스와 라벨 글자 전체를 감싸는 빨간 타원 배치)
+  // 2. 교육종류 4행 구성 (선택된 행은 체크박스와 라벨 글자 전체를 감싸는 빨간 타원 배치; 부기 옵션 지원)
   const fourthLabel = isMsdsPage ? "MSDS 안전교육" : "신규채용자교육";
+  const isRegular = !isMsdsPage && (session.eduType === "regular");
+  const isWorkchange = !isMsdsPage && (session.eduType === "workchange");
+  const isContractor = !isMsdsPage && (session.eduType === "contractor");
+  const isSupervisor = !isMsdsPage && (session.eduType === "supervisor");
   const isSpecial = !isMsdsPage && (session.eduType === "special");
-  const isFourth = isMsdsPage || (session.eduType === "newhire");
+  const isContractorSpecial = isSpecial && (session.contractorSpecial === true);
+  const isFourth = isMsdsPage || (session.eduType === "newhire") || isContractor || isWorkchange;
+  const fourthSubNote = isContractor
+    ? '<span class="edu-type-subnote">(특수형태근로)</span>'
+    : (isWorkchange ? '<span class="edu-type-subnote">(작업내용 변경)</span>' : "");
+  const fourthStampClass = isContractor ? " stamp-wide" : (isWorkchange ? " stamp-wider" : "");
+  const specialSubNote = isContractorSpecial ? '<span class="edu-type-subnote">(특수형태근로)</span>' : "";
+  const specialStampClass = isContractorSpecial ? " stamp-wider" : "";
 
   const eduTypeRowsHtml = `
     <div class="edu-type-row-item">
+      ${isRegular ? '<div class="edu-type-stamp"></div>' : ""}
       <span class="box-char">□</span>근로자 정기교육
     </div>
     <div class="edu-type-row-item">
+      ${isSupervisor ? '<div class="edu-type-stamp"></div>' : ""}
       <span class="box-char">□</span>관리감독자교육
     </div>
     <div class="edu-type-row-item">
-      ${isSpecial ? '<div class="edu-type-stamp"></div>' : ""}
-      <span class="box-char">□</span>위험작업 특별교육
+      ${isSpecial ? `<div class="edu-type-stamp${specialStampClass}"></div>` : ""}
+      <span class="box-char">□</span>위험작업 특별교육${specialSubNote}
     </div>
     <div class="edu-type-row-item">
-      ${isFourth ? '<div class="edu-type-stamp"></div>' : ""}
-      <span class="box-char">□</span>${fourthLabel}
+      ${isFourth ? `<div class="edu-type-stamp${fourthStampClass}"></div>` : ""}
+      <span class="box-char">□</span>${fourthLabel}${fourthSubNote}
     </div>
   `;
 
@@ -2020,28 +2370,79 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
   }
 
   // 4. 교육 내용 구성
+  const showExtra = (session.showExtra !== false);
   let contentHtml = "";
   if (isMsdsPage) {
     // MSDS 교육 내용
     const msdsData = legalTexts.msds;
+    const msdsExtraText = (typeof session.msdsExtra === "string") ? session.msdsExtra : (msdsData.extra || "");
     contentHtml = `
       <div class="legal-section-title legal-title-orange">${escapeHtml(msdsData.title || "[법적 필수 교육내용]")}</div>
       <ol class="legal-item-list orange-list" style="padding-left: 14pt;">
         ${(msdsData.items || []).map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
       </ol>
       <div class="extra-section-title">${escapeHtml(msdsData.extraTitle || "[기타물질]")}</div>
-      <div class="extra-section-content">${escapeHtml(msdsData.extra || "")}</div>
+      <div class="extra-section-content">${escapeHtml(msdsExtraText)}</div>
     `;
-  } else if (session.eduType === "newhire") {
-    // 신규채용자 교육 내용
+  } else if (session.eduType === "newhire" || session.eduType === "workchange") {
+    // 신규채용자 교육 / 작업내용 변경 시 교육 내용 (별표5 제1호 다목 11항목 공용)
     const nhData = legalTexts.newhire;
+    const extraBlock = showExtra
+      ? `<div class="extra-section-title">${escapeHtml(nhData.extraTitle || "[기타 현장 추가]")}</div>
+      <div class="extra-section-content">${escapeHtml(session.extraNote || nhData.defaultExtra || "")}</div>`
+      : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(nhData.title || "[법적 필수 교육내용]")}</div>
       <ul class="legal-item-list blue-list">
         ${(nhData.items || []).map((it) => `<li>○ ${escapeHtml(it)}</li>`).join("")}
       </ul>
-      <div class="extra-section-title">${escapeHtml(nhData.extraTitle || "[기타 현장 추가]")}</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || nhData.defaultExtra || "")}</div>
+      ${extraBlock}
+    `;
+  } else if (session.eduType === "regular") {
+    // 근로자 정기교육 내용 (별표5 제1호 가목 8항목)
+    const rgData = legalTexts.regular || {};
+    const extraBlock = showExtra
+      ? `<div class="extra-section-title">${escapeHtml(rgData.extraTitle || "[기타 현장 추가]")}</div>
+      <div class="extra-section-content">${escapeHtml(session.extraNote || rgData.defaultExtra || "")}</div>`
+      : "";
+    contentHtml = `
+      <div class="legal-section-title legal-title-blue">${escapeHtml(rgData.title || "[법적 필수 교육내용]")}</div>
+      <ul class="legal-item-list blue-list">
+        ${(rgData.items || []).map((it) => `<li>○ ${escapeHtml(it)}</li>`).join("")}
+      </ul>
+      ${extraBlock}
+    `;
+  } else if (session.eduType === "contractor") {
+    // 특수형태근로종사자 최초 노무제공 시 교육 내용 (별표5 제4호 가목 14항목)
+    const ctData = legalTexts.contractor || {};
+    const introBlock = ctData.intro
+      ? `<div class="legal-intro-text" style="font-size: 0.9em; color: #334155; margin: 1pt 0 3pt; line-height: 1.3;">${escapeHtml(ctData.intro)}</div>`
+      : "";
+    const extraBlock = showExtra
+      ? `<div class="extra-section-title">${escapeHtml(ctData.extraTitle || "[기타 현장 추가]")}</div>
+      <div class="extra-section-content">${escapeHtml(session.extraNote || ctData.defaultExtra || "")}</div>`
+      : "";
+    contentHtml = `
+      <div class="legal-section-title legal-title-blue">${escapeHtml(ctData.title || "[법적 필수 교육내용]")}</div>
+      ${introBlock}
+      <ul class="legal-item-list blue-list">
+        ${(ctData.items || []).map((it) => `<li>○ ${escapeHtml(it)}</li>`).join("")}
+      </ul>
+      ${extraBlock}
+    `;
+  } else if (session.eduType === "supervisor") {
+    // 관리감독자 정기교육 내용 (별표5 1의2 가목 13항목)
+    const svData = legalTexts.supervisor || {};
+    const extraBlock = showExtra
+      ? `<div class="extra-section-title">${escapeHtml(svData.extraTitle || "[기타 현장 추가]")}</div>
+      <div class="extra-section-content">${escapeHtml(session.extraNote || svData.defaultExtra || "")}</div>`
+      : "";
+    contentHtml = `
+      <div class="legal-section-title legal-title-blue">${escapeHtml(svData.title || "[법적 필수 교육내용]")}</div>
+      <ul class="legal-item-list blue-list">
+        ${(svData.items || []).map((it) => `<li>○ ${escapeHtml(it)}</li>`).join("")}
+      </ul>
+      ${extraBlock}
     `;
   } else {
     // 위험작업 특별교육 내용 (NW-4: 40종 중 선택 작업 + 공통 10개 항목 1회 결합)
@@ -2082,13 +2483,16 @@ async function renderSingleGapjiSheet(containerId, session, isMsdsPage) {
       }
     }
 
+    const extraBlock = showExtra
+      ? `<div class="extra-section-title">[기타 현장 추가]</div>
+      <div class="extra-section-content">${escapeHtml(session.extraNote || "")}</div>`
+      : "";
     contentHtml = `
       <div class="legal-section-title legal-title-blue">${escapeHtml(sp.title || "[법적 필수 교육내용]")}</div>
       <ul class="legal-item-list blue-list" style="list-style-type: none; padding-left: 0; margin-left: 0;">
         ${itemsHtml}
       </ul>
-      <div class="extra-section-title">[기타 현장 추가]</div>
-      <div class="extra-section-content">${escapeHtml(session.extraNote || "")}</div>
+      ${extraBlock}
     `;
   }
 
@@ -7025,7 +7429,14 @@ async function buildSessionPackage(session) {
   const appVerEl = document.querySelector(".app-version");
   const appVer = appVerEl ? appVerEl.textContent.trim().replace(/^v/, "") : "0.3.4";
   const siteTitle = sessionCopy.siteName || appState.settings?.siteName || "현장";
-  const eduLabel = sessionCopy.eduType === "special" ? "특별교육" : "신규채용자";
+  const eduLabel = sessionCopy.eduType === "special"
+    ? "특별교육"
+    : (sessionCopy.eduType === "workchange" ? "작업변경" : (sessionCopy.eduType === "regular" ? "근로자정기" : (sessionCopy.eduType === "contractor" ? "특수형태" : (sessionCopy.eduType === "supervisor" ? "관리감독자" : "신규채용자"))));
+
+  const selectedAttendeeIds = Array.isArray(sessionCopy.attendeeIds) ? sessionCopy.attendeeIds : [];
+  const rosterCopy = (appState.workers || [])
+    .filter((w) => selectedAttendeeIds.includes(w.id))
+    .map((w) => ({ id: w.id, name: w.name, job: w.job || "" }));
 
   return {
     format: "newworker-session",
@@ -7034,6 +7445,7 @@ async function buildSessionPackage(session) {
     savedAt: new Date().toISOString(),
     title: `${siteTitle} ${sessionCopy.date || ""} ${eduLabel}`.trim(),
     session: sessionCopy,
+    roster: rosterCopy,
     lessons: lessonsCopy,
     customAttaches: customAttachesCopy,
     settingsStamps,
@@ -7055,8 +7467,50 @@ function validateSessionPackage(obj) {
   if (!obj.session || typeof obj.session !== "object" || Array.isArray(obj.session)) {
     return { ok: false, error: "세션 데이터가 누락되었습니다." };
   }
-  if (typeof obj.session.eduType !== "string" || !["newhire", "special"].includes(obj.session.eduType)) {
+  if (typeof obj.session.eduType !== "string" || !["newhire", "workchange", "contractor", "regular", "supervisor", "special"].includes(obj.session.eduType)) {
     return { ok: false, error: "세션 교육 종류(eduType)가 올바르지 않습니다." };
+  }
+  if (obj.session.showExtra !== undefined && typeof obj.session.showExtra !== "boolean") {
+    return { ok: false, error: "세션 기타 현장 추가 출력 여부(showExtra) 형식이 올바르지 않습니다." };
+  }
+  if (obj.session.contractorSpecial !== undefined && typeof obj.session.contractorSpecial !== "boolean") {
+    return { ok: false, error: "세션 특수형태근로종사자 특별교육 표시 여부(contractorSpecial) 형식이 올바르지 않습니다." };
+  }
+  if (obj.session.msdsExtra !== undefined && (typeof obj.session.msdsExtra !== "string" || obj.session.msdsExtra.length > 1000)) {
+    return { ok: false, error: "MSDS [기타물질] 문구 형식이 올바르지 않거나 1000자를 초과했습니다." };
+  }
+  if (obj.session.attendeeIds !== undefined) {
+    if (!Array.isArray(obj.session.attendeeIds) || obj.session.attendeeIds.length > 500 || obj.session.attendeeIds.some((id) => typeof id !== "string")) {
+      return { ok: false, error: "세션 참석자 ID 목록(attendeeIds) 형식이 올바르지 않습니다." };
+    }
+  }
+  if (obj.session.includeRoster !== undefined && typeof obj.session.includeRoster !== "boolean") {
+    return { ok: false, error: "세션 참석자 명단 출력 여부(includeRoster) 형식이 올바르지 않습니다." };
+  }
+  if (obj.session.rosterExtraBlank !== undefined && (!Number.isInteger(obj.session.rosterExtraBlank) || obj.session.rosterExtraBlank < 0 || obj.session.rosterExtraBlank > 30)) {
+    return { ok: false, error: "세션 수기 기재용 빈 줄(rosterExtraBlank, 0~30)이 올바르지 않습니다." };
+  }
+  if (obj.session.workerClass !== undefined && !["daily", "short", "other"].includes(obj.session.workerClass)) {
+    return { ok: false, error: "세션 근로자 대상 구분(workerClass)이 올바르지 않습니다." };
+  }
+  if (obj.session.shortTermWork !== undefined && typeof obj.session.shortTermWork !== "boolean") {
+    return { ok: false, error: "세션 단기간·간헐적 작업 여부(shortTermWork) 형식이 올바르지 않습니다." };
+  }
+  if (obj.roster !== undefined) {
+    if (!Array.isArray(obj.roster) || obj.roster.length > 500) {
+      return { ok: false, error: "참석자 명단(roster) 목록 형식이 올바르지 않습니다." };
+    }
+    for (const rw of obj.roster) {
+      if (!rw || typeof rw !== "object" || typeof rw.id !== "string" || !rw.id.trim()) {
+        return { ok: false, error: "참석자 명단 항목 ID가 올바르지 않습니다." };
+      }
+      if (typeof rw.name !== "string" || !rw.name.trim() || rw.name.trim().length > 20) {
+        return { ok: false, error: "참석자 명단 성명(1~20자)이 올바르지 않습니다." };
+      }
+      if (rw.job !== undefined && (typeof rw.job !== "string" || rw.job.trim().length > 20)) {
+        return { ok: false, error: "참석자 명단 직종(20자 이하)이 올바르지 않습니다." };
+      }
+    }
   }
   if (obj.session.attachOverlays !== undefined) {
     if (!Array.isArray(obj.session.attachOverlays)) {
@@ -7187,6 +7641,50 @@ async function importSessionPackage(obj) {
   if (!Array.isArray(newSession.selectedAttaches)) newSession.selectedAttaches = [];
   if (!Array.isArray(newSession.attachOverlays)) newSession.attachOverlays = [];
   if (!Array.isArray(newSession.lessonSelected)) newSession.lessonSelected = [];
+  if (typeof newSession.showExtra !== "boolean") newSession.showExtra = true;
+  if (typeof newSession.contractorSpecial !== "boolean") newSession.contractorSpecial = false;
+  if (typeof newSession.includeRoster !== "boolean") newSession.includeRoster = false;
+  newSession.rosterExtraBlank = (Number.isInteger(newSession.rosterExtraBlank) && newSession.rosterExtraBlank >= 0 && newSession.rosterExtraBlank <= 30)
+    ? newSession.rosterExtraBlank
+    : 0;
+  if (!["daily", "short", "other"].includes(newSession.workerClass)) newSession.workerClass = "daily";
+  if (typeof newSession.shortTermWork !== "boolean") newSession.shortTermWork = false;
+
+  // NW-42: 패키지 roster 복원 및 근로자 ID 매핑
+  if (!Array.isArray(appState.workers)) appState.workers = [];
+  const workerIdMap = {};
+  for (const impW of (obj.roster || [])) {
+    const norm = normalizeWorkerEntry(impW);
+    if (!norm) continue;
+    const sameId = appState.workers.find((w) => w.id === norm.id);
+    if (sameId) {
+      if (sameId.name === norm.name && (sameId.job || "") === norm.job) {
+        workerIdMap[norm.id] = sameId.id;
+      } else if (appState.workers.length < 500) {
+        const dupByName = appState.workers.find((w) => w.name === norm.name && (w.job || "") === norm.job);
+        if (dupByName) {
+          workerIdMap[norm.id] = dupByName.id;
+        } else {
+          const newWId = `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          appState.workers.push({ id: newWId, name: norm.name, job: norm.job });
+          workerIdMap[norm.id] = newWId;
+        }
+      }
+    } else {
+      const samePerson = appState.workers.find((w) => w.name === norm.name && (w.job || "") === norm.job);
+      if (samePerson) {
+        workerIdMap[norm.id] = samePerson.id;
+      } else if (appState.workers.length < 500) {
+        appState.workers.push(norm);
+        workerIdMap[norm.id] = norm.id;
+      }
+    }
+  }
+  const currentWorkerIds = new Set(appState.workers.map((w) => w.id));
+  newSession.attendeeIds = Array.isArray(newSession.attendeeIds)
+    ? newSession.attendeeIds.map((id) => workerIdMap[id] || id).filter((id) => typeof id === "string" && currentWorkerIds.has(id)).slice(0, 500)
+    : [];
+  renderWorkersSettingsUI();
 
   if (Array.isArray(newSession.photos)) {
     newSession.photos = newSession.photos.map((p) => (p ? remapFile(p) : ""));
@@ -7315,7 +7813,9 @@ function initSessionPackageEvents() {
 
         const dateStr = (session.date || new Date().toISOString().slice(0, 10)).replace(/[\\/:*?"<>|]/g, "-");
         const siteStr = (session.siteName || appState.settings?.siteName || "현장").replace(/[\\/:*?"<>|]/g, "_").trim() || "현장";
-        const eduStr = session.eduType === "special" ? "특별교육" : "신규채용";
+        const eduStr = session.eduType === "special"
+          ? "특별교육"
+          : (session.eduType === "workchange" ? "작업변경" : (session.eduType === "regular" ? "근로자정기" : (session.eduType === "contractor" ? "특수형태" : (session.eduType === "supervisor" ? "관리감독자" : "신규채용"))));
         const suggestedName = `${dateStr}_${siteStr}_${eduStr}.nwsession`;
 
         if (typeof window.showSaveFilePicker === "function") {
@@ -7399,4 +7899,827 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initApp);
 } else {
   initApp();
+}
+
+// ==========================================================================
+// NW-42: 근로자 명단 관리, 회차별 참석자 선택, A4 참석자 명단 쪽 렌더링
+// ==========================================================================
+let editingWorkerId = null;
+
+function normalizeWorkerEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = (typeof raw.id === "string" && raw.id.trim()) ? raw.id.trim() : "";
+  const name = (typeof raw.name === "string") ? raw.name.trim().slice(0, 20) : "";
+  const job = (typeof raw.job === "string") ? raw.job.trim().slice(0, 20) : "";
+  if (!id || !name) return null;
+  return { id, name, job };
+}
+
+function getEduTypeLabelText(session) {
+  if (!session) return "신규채용자교육";
+  switch (session.eduType) {
+    case "regular": return "근로자 정기교육";
+    case "supervisor": return "관리감독자교육";
+    case "workchange": return "신규채용자교육 (작업내용 변경)";
+    case "contractor": return "신규채용자교육 (특수형태근로)";
+    case "special":
+      return session.contractorSpecial === true
+        ? "위험작업 특별교육 (특수형태근로)"
+        : "위험작업 특별교육";
+    default:
+      return "신규채용자교육";
+  }
+}
+
+function renderWorkersSettingsUI() {
+  if (!Array.isArray(appState.workers)) appState.workers = [];
+  const tbody = document.getElementById("workers-table-body");
+  const badge = document.getElementById("workers-count-badge");
+  const dlJobs = document.getElementById("dl-worker-jobs");
+
+  if (badge) {
+    badge.textContent = `${appState.workers.length}명 / 500명`;
+  }
+
+  if (dlJobs) {
+    const jobs = Array.from(new Set(appState.workers.map((w) => (w.job || "").trim()).filter(Boolean)));
+    dlJobs.innerHTML = jobs.map((j) => `<option value="${escapeHtml(j)}"></option>`).join("");
+  }
+
+  if (!tbody) return;
+  if (appState.workers.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-hint" style="text-align: center;">등록된 근로자가 없습니다.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = appState.workers.map((w, idx) => {
+    if (editingWorkerId === w.id) {
+      return `
+        <tr data-worker-id="${escapeHtml(w.id)}">
+          <td>${idx + 1}</td>
+          <td><input type="text" class="worker-edit-name" maxlength="20" value="${escapeHtml(w.name)}"></td>
+          <td><input type="text" class="worker-edit-job" maxlength="20" list="dl-worker-jobs" value="${escapeHtml(w.job || "")}"></td>
+          <td>
+            <button type="button" class="btn btn-sm btn-primary btn-worker-save" data-id="${escapeHtml(w.id)}">저장</button>
+            <button type="button" class="btn btn-sm btn-secondary btn-worker-cancel">취소</button>
+          </td>
+        </tr>
+      `;
+    }
+    return `
+      <tr data-worker-id="${escapeHtml(w.id)}">
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(w.name)}</td>
+        <td>${escapeHtml(w.job || "-")}</td>
+        <td>
+          <button type="button" class="btn btn-sm btn-secondary btn-worker-edit" data-id="${escapeHtml(w.id)}">수정</button>
+          <button type="button" class="btn btn-sm btn-delete btn-worker-del" data-id="${escapeHtml(w.id)}">삭제</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function syncHeadcountFromRoster(session) {
+  if (!session) return;
+  const validIds = new Set((appState.workers || []).map((w) => w.id));
+  const selectedIds = Array.isArray(session.attendeeIds)
+    ? session.attendeeIds.filter((id) => validIds.has(id))
+    : [];
+  session.attendeeIds = selectedIds;
+
+  const headEl = document.getElementById("gapji-headcount");
+  const hintEl = document.getElementById("gapji-headcount-auto-hint");
+  const sumCount = document.getElementById("gapji-roster-summary-count");
+  const selBadge = document.getElementById("gapji-roster-selected-badge");
+
+  if (sumCount) sumCount.textContent = `(선택 ${selectedIds.length}명)`;
+  if (selBadge) selBadge.textContent = `선택: ${selectedIds.length}명`;
+
+  if (selectedIds.length >= 1) {
+    session.headcount = selectedIds.length;
+    if (headEl) {
+      headEl.value = selectedIds.length;
+      headEl.readOnly = true;
+    }
+    if (hintEl) hintEl.style.display = "block";
+  } else {
+    if (headEl) {
+      headEl.readOnly = false;
+      headEl.value = session.headcount || 6;
+    }
+    if (hintEl) hintEl.style.display = "none";
+  }
+}
+
+function renderGapjiRosterSelector(session) {
+  const s = session || getCurrentSession();
+  if (!s) return;
+  const workers = Array.isArray(appState.workers) ? appState.workers : [];
+  const emptyHint = document.getElementById("gapji-roster-empty-hint");
+  const controlsBox = document.getElementById("gapji-roster-controls");
+  const listEl = document.getElementById("gapji-roster-list");
+  const incChk = document.getElementById("gapji-includeRoster");
+  const blankEl = document.getElementById("gapji-rosterExtraBlank");
+
+  if (incChk) incChk.checked = (s.includeRoster === true);
+  if (blankEl) blankEl.value = (Number.isInteger(s.rosterExtraBlank) && s.rosterExtraBlank >= 0) ? s.rosterExtraBlank : 0;
+
+  if (workers.length === 0) {
+    if (emptyHint) emptyHint.style.display = "flex";
+    if (controlsBox) controlsBox.style.display = "none";
+    if (listEl) listEl.innerHTML = "";
+  } else {
+    if (emptyHint) emptyHint.style.display = "none";
+    if (controlsBox) controlsBox.style.display = "block";
+    if (listEl) {
+      const selectedSet = new Set(Array.isArray(s.attendeeIds) ? s.attendeeIds : []);
+      listEl.innerHTML = workers.map((w) => {
+        const label = w.job ? `${w.name} (${w.job})` : w.name;
+        const checked = selectedSet.has(w.id) ? "checked" : "";
+        return `
+          <label class="gapji-roster-item" title="${escapeHtml(label)}">
+            <input type="checkbox" class="chk-gapji-attendee" value="${escapeHtml(w.id)}" ${checked}>
+            <span>${escapeHtml(label)}</span>
+          </label>
+        `;
+      }).join("");
+    }
+  }
+
+  syncHeadcountFromRoster(s);
+}
+
+function initWorkersAndRosterEvents() {
+  const nameInput = document.getElementById("worker-input-name");
+  const jobInput = document.getElementById("worker-input-job");
+  const btnAdd = document.getElementById("btn-add-worker");
+
+  const handleAddWorker = () => {
+    if (!Array.isArray(appState.workers)) appState.workers = [];
+    if (appState.workers.length >= 500) {
+      alert("근로자 명단은 최대 500명까지 등록할 수 있습니다.");
+      return;
+    }
+    const name = (nameInput ? nameInput.value : "").trim().slice(0, 20);
+    const job = (jobInput ? jobInput.value : "").trim().slice(0, 20);
+    if (!name) {
+      alert("성명을 입력해 주세요.");
+      if (nameInput) nameInput.focus();
+      return;
+    }
+    const dup = appState.workers.some((w) => w.name === name && (w.job || "") === job);
+    if (dup) {
+      alert(`이미 동일한 근로자(${name}${job ? " / " + job : ""})가 등록되어 있습니다.`);
+      return;
+    }
+    const newId = `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    appState.workers.push({ id: newId, name, job });
+    if (nameInput) nameInput.value = "";
+    if (jobInput) jobInput.value = "";
+    if (nameInput) nameInput.focus();
+    renderWorkersSettingsUI();
+    renderGapjiRosterSelector(getCurrentSession());
+    onSessionDataChanged();
+    setStatus(`근로자 추가됨: ${name}`);
+  };
+
+  if (btnAdd) btnAdd.addEventListener("click", handleAddWorker);
+  [nameInput, jobInput].forEach((el) => {
+    if (el) {
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleAddWorker();
+        }
+      });
+    }
+  });
+
+  const tbody = document.getElementById("workers-table-body");
+  if (tbody) {
+    tbody.addEventListener("click", (e) => {
+      const btnEdit = e.target.closest(".btn-worker-edit");
+      const btnDel = e.target.closest(".btn-worker-del");
+      const btnSave = e.target.closest(".btn-worker-save");
+      const btnCancel = e.target.closest(".btn-worker-cancel");
+
+      if (btnEdit) {
+        editingWorkerId = btnEdit.getAttribute("data-id");
+        renderWorkersSettingsUI();
+      } else if (btnCancel) {
+        editingWorkerId = null;
+        renderWorkersSettingsUI();
+      } else if (btnSave) {
+        const id = btnSave.getAttribute("data-id");
+        const row = btnSave.closest("tr");
+        const newName = (row?.querySelector(".worker-edit-name")?.value || "").trim().slice(0, 20);
+        const newJob = (row?.querySelector(".worker-edit-job")?.value || "").trim().slice(0, 20);
+        if (!newName) {
+          alert("성명을 입력해 주세요.");
+          return;
+        }
+        const dup = (appState.workers || []).some((w) => w.id !== id && w.name === newName && (w.job || "") === newJob);
+        if (dup) {
+          alert(`이미 동일한 근로자(${newName}${newJob ? " / " + newJob : ""})가 등록되어 있습니다.`);
+          return;
+        }
+        const target = (appState.workers || []).find((w) => w.id === id);
+        if (target) {
+          target.name = newName;
+          target.job = newJob;
+        }
+        editingWorkerId = null;
+        renderWorkersSettingsUI();
+        renderGapjiRosterSelector(getCurrentSession());
+        onSessionDataChanged();
+        setStatus("근로자 정보가 수정되었습니다.");
+      } else if (btnDel) {
+        const id = btnDel.getAttribute("data-id");
+        const target = (appState.workers || []).find((w) => w.id === id);
+        if (!target) return;
+        if (!confirm(`근로자 "${target.name}"을(를) 명단에서 삭제하시겠습니까?`)) return;
+        appState.workers = appState.workers.filter((w) => w.id !== id);
+        (appState.sessions || []).forEach((s) => {
+          if (Array.isArray(s.attendeeIds)) {
+            s.attendeeIds = s.attendeeIds.filter((aid) => aid !== id);
+          }
+        });
+        if (editingWorkerId === id) editingWorkerId = null;
+        renderWorkersSettingsUI();
+        renderGapjiRosterSelector(getCurrentSession());
+        onSessionDataChanged();
+        setStatus(`근로자 삭제됨: ${target.name}`);
+      }
+    });
+  }
+
+  // 갑지 탭: 설정 탭으로 이동
+  const btnGotoSettings = document.getElementById("btn-goto-settings-workers");
+  if (btnGotoSettings) {
+    btnGotoSettings.addEventListener("click", () => {
+      const settingsNav = document.querySelector('.nav-item[data-tab="settings"]');
+      if (settingsNav) settingsNav.click();
+      setTimeout(() => {
+        document.getElementById("settings-workers-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("worker-input-name")?.focus();
+      }, 100);
+    });
+  }
+
+  // 갑지 탭: 체크박스 변경 (이벤트 위임)
+  const rosterListEl = document.getElementById("gapji-roster-list");
+  if (rosterListEl) {
+    rosterListEl.addEventListener("change", (e) => {
+      if (!e.target.classList.contains("chk-gapji-attendee")) return;
+      const s = getCurrentSession();
+      const checkedIds = Array.from(rosterListEl.querySelectorAll(".chk-gapji-attendee:checked")).map((c) => c.value);
+      s.attendeeIds = checkedIds;
+      syncHeadcountFromRoster(s);
+      onSessionDataChanged();
+    });
+  }
+
+  const btnSelectAll = document.getElementById("btn-roster-select-all");
+  if (btnSelectAll) {
+    btnSelectAll.addEventListener("click", () => {
+      const s = getCurrentSession();
+      s.attendeeIds = (appState.workers || []).map((w) => w.id);
+      renderGapjiRosterSelector(s);
+      onSessionDataChanged();
+    });
+  }
+
+  const btnClearAll = document.getElementById("btn-roster-clear-all");
+  if (btnClearAll) {
+    btnClearAll.addEventListener("click", () => {
+      const s = getCurrentSession();
+      s.attendeeIds = [];
+      renderGapjiRosterSelector(s);
+      onSessionDataChanged();
+    });
+  }
+
+  const incRosterChk = document.getElementById("gapji-includeRoster");
+  if (incRosterChk) {
+    incRosterChk.addEventListener("change", (e) => {
+      const s = getCurrentSession();
+      s.includeRoster = e.target.checked;
+      onSessionDataChanged();
+    });
+  }
+
+  const extraBlankInput = document.getElementById("gapji-rosterExtraBlank");
+  if (extraBlankInput) {
+    extraBlankInput.addEventListener("input", (e) => {
+      const s = getCurrentSession();
+      let val = parseInt(e.target.value, 10);
+      if (isNaN(val) || val < 0) val = 0;
+      if (val > 30) val = 30;
+      s.rosterExtraBlank = val;
+      onSessionDataChanged();
+    });
+  }
+}
+
+function renderRosterSheets(session) {
+  const container = document.getElementById("sheets-roster-container");
+  if (!container) return 0;
+
+  if (!session || session.includeRoster !== true) {
+    container.innerHTML = "";
+    container.style.display = "none";
+    return 0;
+  }
+
+  const selectedSet = new Set(Array.isArray(session.attendeeIds) ? session.attendeeIds : []);
+  const selectedWorkers = (appState.workers || []).filter((w) => selectedSet.has(w.id));
+  const extraBlank = Math.max(0, Math.min(30, parseInt(session.rosterExtraBlank || 0, 10) || 0));
+  const totalCount = selectedWorkers.length + extraBlank;
+
+  if (totalCount === 0) {
+    container.innerHTML = "";
+    container.style.display = "none";
+    return 0;
+  }
+
+  const ROWS_PER_PAGE = 25;
+  const pageCount = Math.ceil(totalCount / ROWS_PER_PAGE);
+  const siteName = session.siteName || appState.settings?.siteName || "";
+  const place = session.place || appState.settings?.defaultPlace || "";
+  const dateStr = formatDateKorean(session.date);
+  const educator = session.educator || appState.settings?.educator || "";
+  const timeText = session.timeText || "2시간(08:00~10:00)";
+  const eduLabel = getEduTypeLabelText(session);
+
+  let html = "";
+  for (let p = 0; p < pageCount; p++) {
+    let rowsHtml = "";
+    for (let i = 0; i < ROWS_PER_PAGE; i++) {
+      const idx = p * ROWS_PER_PAGE + i;
+      const rowNo = idx + 1;
+      if (idx < selectedWorkers.length) {
+        const w = selectedWorkers[idx];
+        rowsHtml += `<tr><td>${rowNo}</td><td>${escapeHtml(w.job || "")}</td><td>${escapeHtml(w.name)}</td><td></td></tr>`;
+      } else {
+        rowsHtml += `<tr><td>${rowNo}</td><td></td><td></td><td></td></tr>`;
+      }
+    }
+
+    html += `
+      <div class="a4-sheet sheet-roster" id="sheet-roster-${p}">
+        <div>
+          <div class="roster-sheet-title">안전보건교육 참석자 명단</div>
+          <table class="roster-meta-table">
+            <colgroup>
+              <col style="width: 64pt;"><col><col style="width: 64pt;"><col>
+            </colgroup>
+            <tbody>
+              <tr>
+                <th>현 장 명</th><td>${escapeHtml(siteName)}</td>
+                <th>교육종류</th><td>${escapeHtml(eduLabel)}</td>
+              </tr>
+              <tr>
+                <th>교육일시</th><td>${escapeHtml(dateStr)}</td>
+                <th>장 소</th><td>${escapeHtml(place)}</td>
+              </tr>
+              <tr>
+                <th>교육시간</th><td colspan="3">${escapeHtml(timeText)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table class="roster-list-table">
+            <colgroup>
+              <col style="width: 36pt;"><col style="width: 110pt;"><col style="width: 110pt;"><col>
+            </colgroup>
+            <thead>
+              <tr>
+                <th>번호</th><th>직종</th><th>성명</th><th>서명(또는 인)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+        <div class="roster-sheet-footer">교육 실시자: ${escapeHtml(educator)} &nbsp;&nbsp;(서명)</div>
+      </div>
+    `;
+  }
+
+  container.style.display = "contents";
+  container.innerHTML = html;
+  return pageCount;
+}
+
+// ==========================================================================
+// NW-43: 교육시간 법정 기준 점검 (별표 4)
+// ==========================================================================
+function parseEduMinutes(timeText) {
+  if (typeof timeText !== "string" || !timeText.trim()) {
+    return { minutes: null, mismatch: false, inputText: "" };
+  }
+  const raw = timeText.trim();
+
+  // 1. 시각 범위 HH:MM~HH:MM
+  let rangeMinutes = null;
+  const rangeMatch = /(\d{1,2})\s*:\s*(\d{2})\s*[~\-～]\s*(\d{1,2})\s*:\s*(\d{2})/.exec(raw);
+  if (rangeMatch) {
+    const sh = parseInt(rangeMatch[1], 10);
+    const sm = parseInt(rangeMatch[2], 10);
+    const eh = parseInt(rangeMatch[3], 10);
+    const em = parseInt(rangeMatch[4], 10);
+    if (sh >= 0 && sh <= 23 && sm >= 0 && sm <= 59 && eh >= 0 && eh <= 23 && em >= 0 && em <= 59) {
+      const startMin = sh * 60 + sm;
+      const endMin = eh * 60 + em;
+      if (endMin > startMin) {
+        rangeMinutes = endMin - startMin;
+      }
+    }
+  }
+
+  // 2. N시간(M분) 또는 N분
+  let textMinutes = null;
+  const hourMatch = /(\d+(?:\.\d+)?)\s*시간(?:\s*(\d+)\s*분)?/.exec(raw);
+  if (hourMatch) {
+    const hVal = parseFloat(hourMatch[1]);
+    const mVal = hourMatch[2] ? parseInt(hourMatch[2], 10) : 0;
+    if (!isNaN(hVal) && hVal >= 0 && !isNaN(mVal) && mVal >= 0) {
+      textMinutes = Math.round(hVal * 60) + mVal;
+    }
+  } else {
+    const minMatch = /(\d+)\s*분/.exec(raw);
+    if (minMatch) {
+      const mVal = parseInt(minMatch[1], 10);
+      if (!isNaN(mVal) && mVal >= 0) {
+        textMinutes = mVal;
+      }
+    }
+  }
+
+  const minutes = (rangeMinutes !== null) ? rangeMinutes : textMinutes;
+  const mismatch = (rangeMinutes !== null && textMinutes !== null && Math.abs(rangeMinutes - textMinutes) >= 1);
+
+  let inputText = "";
+  if (minutes !== null) {
+    const hrs = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    if (hrs > 0 && mins > 0) inputText = `${hrs}시간 ${mins}분`;
+    else if (hrs > 0) inputText = `${hrs}시간`;
+    else inputText = `${mins}분`;
+  }
+
+  return { minutes, mismatch, rangeMinutes, textMinutes, inputText };
+}
+
+function evaluateEduHours(session) {
+  if (!eduHoursData || !session) return null;
+
+  const workerClass = ["daily", "short", "other"].includes(session.workerClass) ? session.workerClass : "daily";
+  const shortTerm = session.shortTermWork === true;
+  const parsed = parseEduMinutes(session.timeText || "");
+
+  if (session.eduType === "regular") {
+    const rg = eduHoursData.regular;
+    if (!rg) return null;
+    return {
+      cumulative: true,
+      showWorkerClass: false,
+      showShortOption: false,
+      showShortTerm: false,
+      infoText: `법정 기준: 사무·판매 ${rg.period} ${rg.office}시간 / 그 외 ${rg.period} ${rg.other}시간 (회차 합산 필요)`,
+      parsed,
+      isShortage: false
+    };
+  }
+
+  if (session.eduType === "supervisor") {
+    const sv = eduHoursData.supervisor;
+    if (!sv) return null;
+    return {
+      cumulative: true,
+      showWorkerClass: false,
+      showShortOption: false,
+      showShortTerm: false,
+      infoText: `법정 기준: 관리감독자 정기교육 ${sv.period} ${sv.regular}시간 (회차 합산 필요)`,
+      parsed,
+      isShortage: false
+    };
+  }
+
+  let minHours = null;
+  let targetLabel = "";
+  let showWorkerClass = true;
+  let showShortOption = false;
+  let showShortTerm = false;
+
+  if (session.eduType === "newhire") {
+    const nh = eduHoursData.newhire;
+    if (!nh) return null;
+    showShortOption = true;
+    if (workerClass === "short") {
+      minHours = nh.short;
+      targetLabel = "1주 초과~1개월 이하 기간제";
+    } else if (workerClass === "other") {
+      minHours = nh.other;
+      targetLabel = "그 밖의 근로자";
+    } else {
+      minHours = nh.daily;
+      targetLabel = "일용·1주 이하 기간제";
+    }
+  } else if (session.eduType === "workchange") {
+    const wc = eduHoursData.workchange;
+    if (!wc) return null;
+    if (workerClass === "daily") {
+      minHours = wc.daily;
+      targetLabel = "일용·1주 이하 기간제";
+    } else {
+      minHours = wc.other;
+      targetLabel = "그 밖의 근로자";
+    }
+  } else if (session.eduType === "contractor") {
+    const ct = eduHoursData.contractor;
+    if (!ct) return null;
+    showWorkerClass = false;
+    showShortTerm = true;
+    minHours = shortTerm ? ct.firstShort : ct.first;
+    targetLabel = shortTerm ? "특수형태·단기간·간헐적 작업" : "특수형태근로종사자";
+  } else if (session.eduType === "special") {
+    const sp = eduHoursData.special;
+    const ct = eduHoursData.contractor;
+    if (!sp) return null;
+    showShortTerm = true;
+    if (session.contractorSpecial === true && ct) {
+      showWorkerClass = false;
+      minHours = shortTerm ? ct.specialShort : ct.special;
+      targetLabel = shortTerm ? "특수형태 특별·단기간·간헐적 작업" : "특수형태근로종사자 특별교육";
+    } else {
+      const works = Array.isArray(session.specialWorks) ? session.specialWorks : [];
+      const hasCrane39 = works.some((sw) => sw === "w39" || String(sw) === "39");
+      if (workerClass === "daily") {
+        minHours = hasCrane39 ? sp.crane : sp.daily;
+        targetLabel = hasCrane39 ? "일용·1주 이하(타워크레인 신호작업)" : "일용·1주 이하 기간제";
+      } else {
+        minHours = shortTerm ? sp.shortInterm : sp.other;
+        targetLabel = shortTerm ? "그 밖의 근로자(단기간·간헐적)" : "그 밖의 근로자";
+      }
+    }
+  } else {
+    return null;
+  }
+
+  const isShortage = (minHours !== null && parsed.minutes !== null && parsed.minutes < minHours * 60);
+  return {
+    cumulative: false,
+    showWorkerClass,
+    showShortOption,
+    showShortTerm,
+    minHours,
+    targetLabel,
+    parsed,
+    inputText: parsed.inputText,
+    isShortage
+  };
+}
+
+function updateEduHoursHelperUI(session) {
+  const helper = document.getElementById("edu-hours-helper");
+  if (!helper) return;
+
+  if (!eduHoursData || !session) {
+    helper.style.display = "none";
+    return;
+  }
+
+  const evalRes = evaluateEduHours(session);
+  if (!evalRes) {
+    helper.style.display = "none";
+    return;
+  }
+
+  helper.style.display = "flex";
+  const lblWc = document.getElementById("lbl-gapji-workerClass");
+  const selWc = document.getElementById("gapji-workerClass");
+  const wrapSt = document.getElementById("wrap-shortTermWork");
+  const chkSt = document.getElementById("gapji-shortTermWork");
+  const statusEl = document.getElementById("edu-hours-status");
+
+  if (lblWc) lblWc.style.display = evalRes.showWorkerClass ? "inline-block" : "none";
+  if (selWc) {
+    selWc.style.display = evalRes.showWorkerClass ? "inline-block" : "none";
+    const shortOpt = selWc.querySelector('option[value="short"]');
+    if (shortOpt) {
+      shortOpt.hidden = !evalRes.showShortOption;
+      shortOpt.disabled = !evalRes.showShortOption;
+    }
+    let val = ["daily", "short", "other"].includes(session.workerClass) ? session.workerClass : "daily";
+    if (!evalRes.showShortOption && val === "short") val = "other";
+    selWc.value = val;
+  }
+  if (wrapSt) wrapSt.style.display = evalRes.showShortTerm ? "inline-flex" : "none";
+  if (chkSt) chkSt.checked = (session.shortTermWork === true);
+
+  if (statusEl) {
+    statusEl.className = "edu-hours-status";
+    if (evalRes.cumulative) {
+      statusEl.textContent = `ℹ️ ${evalRes.infoText}`;
+    } else {
+      let msg = `법정 최소 교육시간: ${evalRes.minHours}시간 (별표 4 · ${evalRes.targetLabel})`;
+      if (evalRes.parsed.minutes !== null) {
+        if (evalRes.isShortage) {
+          msg += ` / 입력: ${evalRes.inputText} → ⚠️ 미달`;
+          statusEl.classList.add("is-warn");
+        } else {
+          msg += ` / 입력: ${evalRes.inputText} → ✅ 충족`;
+          statusEl.classList.add("is-ok");
+        }
+      }
+      if (evalRes.parsed.mismatch) {
+        const textHrs = Math.round((evalRes.parsed.textMinutes / 60) * 10) / 10;
+        msg += ` (표기 ${textHrs}시간과 시각 범위가 다릅니다)`;
+      }
+      statusEl.textContent = msg;
+    }
+  }
+}
+
+function initEduHoursEvents() {
+  const selWc = document.getElementById("gapji-workerClass");
+  if (selWc) {
+    selWc.addEventListener("change", (e) => {
+      const s = getCurrentSession();
+      s.workerClass = e.target.value;
+      onSessionDataChanged();
+    });
+  }
+
+  const chkSt = document.getElementById("gapji-shortTermWork");
+  if (chkSt) {
+    chkSt.addEventListener("change", (e) => {
+      const s = getCurrentSession();
+      s.shortTermWork = e.target.checked;
+      onSessionDataChanged();
+    });
+  }
+}
+
+// ==========================================================================
+// NW-45: MSDS 공종별 프리셋 칩 & 3줄 가드
+// ==========================================================================
+const MSDS_LINE_CHAR_THRESHOLD = 58; // 기본 22종(125자) ≈ 3줄 기준 폴백 임계
+
+function parseMsdsItemsList(text) {
+  if (typeof text !== "string" || !text.trim()) return [];
+  const rawParts = [];
+  let buf = "";
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "(" || ch === "（") {
+      depth++;
+      buf += ch;
+    } else if ((ch === ")" || ch === "）") && depth > 0) {
+      depth--;
+      buf += ch;
+    } else if ((ch === "," || ch === "\n") && depth === 0) {
+      const trimmed = buf.trim();
+      if (trimmed) rawParts.push(trimmed);
+      buf = "";
+    } else {
+      buf += ch;
+    }
+  }
+  const last = buf.trim();
+  if (last) rawParts.push(last);
+
+  const seen = new Set();
+  const out = [];
+  for (const p of rawParts) {
+    if (!seen.has(p)) {
+      seen.add(p);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+function renderMsdsPresetChips() {
+  const bar = document.getElementById("msds-preset-bar");
+  const chipsWrap = document.getElementById("msds-preset-chips");
+  if (!bar || !chipsWrap) return;
+
+  const groups = (msdsPresetsData && Array.isArray(msdsPresetsData.groups)) ? msdsPresetsData.groups : [];
+  if (groups.length === 0) {
+    bar.style.display = "none";
+    chipsWrap.innerHTML = "";
+    return;
+  }
+
+  bar.style.display = "block";
+  chipsWrap.innerHTML = groups.map((g) => `
+    <button type="button" class="msds-preset-chip" data-group-id="${escapeHtml(g.id)}" aria-pressed="false">${escapeHtml(g.label)}</button>
+  `).join("");
+  syncMsdsPresetChipsFromTextarea();
+}
+
+function syncMsdsPresetChipsFromTextarea() {
+  const chipsWrap = document.getElementById("msds-preset-chips");
+  const textarea = document.getElementById("gapji-msdsExtra");
+  if (!chipsWrap || !textarea) return;
+  const groups = (msdsPresetsData && Array.isArray(msdsPresetsData.groups)) ? msdsPresetsData.groups : [];
+  const currentSet = new Set(parseMsdsItemsList(textarea.value));
+
+  chipsWrap.querySelectorAll(".msds-preset-chip").forEach((btn) => {
+    const gid = btn.getAttribute("data-group-id");
+    const grp = groups.find((g) => g.id === gid);
+    const active = Boolean(grp && Array.isArray(grp.items) && grp.items.length > 0 && grp.items.every((it) => currentSet.has(it)));
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function measureMsdsRenderedLines() {
+  const textarea = document.getElementById("gapji-msdsExtra");
+  const rawText = textarea ? textarea.value.trim() : "";
+  if (!rawText) return 0;
+
+  const msdsSheet = document.getElementById("sheet-msds");
+  const el = msdsSheet ? msdsSheet.querySelector(".extra-section-content") : null;
+  if (el && msdsSheet.style.display !== "none" && el.offsetHeight > 0) {
+    const cs = window.getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.4) || 14;
+    return Math.max(1, Math.round(el.scrollHeight / lh));
+  }
+  return Math.max(1, Math.ceil(rawText.length / MSDS_LINE_CHAR_THRESHOLD));
+}
+
+function updateMsdsLineGuard() {
+  const guardEl = document.getElementById("msds-line-guard");
+  if (!guardEl) return;
+  const lines = measureMsdsRenderedLines();
+  if (lines > 3) {
+    guardEl.className = "msds-line-guard no-print is-warn";
+    guardEl.textContent = `예상 ${lines}줄 / 최대 3줄 — 3줄을 넘으면 칸이 빡빡해질 수 있어요`;
+  } else {
+    guardEl.className = "msds-line-guard no-print";
+    guardEl.textContent = `예상 ${lines}줄 / 최대 3줄`;
+  }
+}
+
+function initMsdsPresetsEvents() {
+  const chipsWrap = document.getElementById("msds-preset-chips");
+  if (!chipsWrap) return;
+
+  chipsWrap.addEventListener("click", (e) => {
+    const btn = e.target.closest(".msds-preset-chip");
+    if (!btn) return;
+    const groups = (msdsPresetsData && Array.isArray(msdsPresetsData.groups)) ? msdsPresetsData.groups : [];
+    const gid = btn.getAttribute("data-group-id");
+    const grp = groups.find((g) => g.id === gid);
+    if (!grp || !Array.isArray(grp.items)) return;
+
+    const textarea = document.getElementById("gapji-msdsExtra");
+    if (!textarea) return;
+    const s = getCurrentSession();
+    let currentItems = parseMsdsItemsList(textarea.value);
+    const isActive = btn.classList.contains("is-active");
+    let truncated = false;
+
+    if (!isActive) {
+      // 추가 (중복 제외, 1000자 제한 준수)
+      const currentSet = new Set(currentItems);
+      for (const it of grp.items) {
+        if (currentSet.has(it)) continue;
+        const candidate = [...currentItems, it].join(", ");
+        if (candidate.length > 1000) {
+          truncated = true;
+          break;
+        }
+        currentItems.push(it);
+        currentSet.add(it);
+      }
+    } else {
+      // 제거 (다른 켜진 칩이 포함하는 항목은 유지, 직접 입력분 보존)
+      const otherActiveItems = new Set();
+      chipsWrap.querySelectorAll(".msds-preset-chip.is-active").forEach((otherBtn) => {
+        const ogid = otherBtn.getAttribute("data-group-id");
+        if (ogid === gid) return;
+        const ogrp = groups.find((g) => g.id === ogid);
+        if (ogrp && Array.isArray(ogrp.items)) {
+          ogrp.items.forEach((it) => otherActiveItems.add(it));
+        }
+      });
+      const removeSet = new Set(grp.items.filter((it) => !otherActiveItems.has(it)));
+      currentItems = currentItems.filter((it) => !removeSet.has(it));
+    }
+
+    const joined = currentItems.join(", ");
+    textarea.value = joined;
+    s.msdsExtra = joined;
+    syncMsdsPresetChipsFromTextarea();
+    onSessionDataChanged();
+    if (truncated) {
+      setStatus("1000자 제한으로 일부 물질을 추가하지 않았습니다.", true);
+    }
+  });
 }

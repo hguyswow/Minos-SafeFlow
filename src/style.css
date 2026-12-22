@@ -338,10 +338,10 @@ body {
 
 .radio-group {
   display: flex;
-  gap: 16px;
+  gap: 10px 14px;
   align-items: center;
   padding-top: 4px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .radio-label {
@@ -839,6 +839,21 @@ body {
   box-sizing: border-box;
 }
 
+.edu-type-stamp.stamp-wide {
+  width: 158pt;
+}
+
+.edu-type-stamp.stamp-wider {
+  left: 2pt;
+  width: 162pt;
+}
+
+.edu-type-subnote {
+  font-size: 0.7em;
+  margin-left: 2pt;
+  white-space: nowrap;
+}
+
 .red-circle-stamp {
   position: absolute;
   left: -2pt;
@@ -915,6 +930,7 @@ body {
   align-items: center;
   position: relative;
   font-size: 9.5pt;
+  white-space: nowrap;
 }
 
 .approval-sign-title {

@@ -1,0 +1,9 @@
+{
+  "source": "산업안전보건법 시행규칙 [별표 4] (개정 2025. 5. 30.)",
+  "newhire": { "daily": 1, "short": 4, "other": 8 },
+  "workchange": { "daily": 1, "other": 2 },
+  "special": { "daily": 2, "crane": 8, "other": 16, "initialMin": 4, "shortInterm": 2 },
+  "regular": { "office": 6, "sales": 6, "other": 12, "period": "매반기" },
+  "supervisor": { "regular": 16, "period": "연간", "newhire": 8, "workchange": 2, "special": 16, "shortInterm": 2 },
+  "contractor": { "first": 2, "firstShort": 1, "special": 16, "specialShort": 2 }
+}

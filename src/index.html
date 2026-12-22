@@ -29,7 +29,7 @@
       </p>
       <div class="splash-footer-meta">
         <span id="splash-contact-email">후원 및 문의 : github.com/hguyswow/Minos-SafeFlow</span>
-        <span>v0.6.0</span>
+        <span>v0.7.0</span>
       </div>
       <div class="splash-actions">
         <button type="button" id="btn-splash-start" class="btn-splash-start">시작하기</button>
@@ -44,7 +44,7 @@
       <div class="sidebar-header">
         <h1 class="app-title">Minos SafeFlow</h1>
         <span class="app-subtitle">안전교육일지툴</span>
-        <span class="app-version">v0.6.0</span>
+        <span class="app-version">v0.7.0</span>
       </div>
       <nav class="tab-nav">
         <button class="nav-tab active" data-tab="gapji">
@@ -101,7 +101,15 @@
           <div class="toolbar-actions">
             <select id="session-select" class="form-select" title="교육 회차 선택"></select>
             <button type="button" id="btn-new-session" class="btn btn-secondary btn-sm">+ 새 교육</button>
-            <button type="button" id="btn-clone-session" class="btn btn-secondary btn-sm">복제</button>
+            <div class="clone-split-group" id="clone-split-group">
+              <button type="button" id="btn-clone-session" class="btn btn-secondary btn-sm">복제</button>
+              <button type="button" id="btn-clone-menu" class="btn btn-secondary btn-sm btn-clone-caret" aria-haspopup="menu" aria-expanded="false" title="날짜 이동 복제 옵션">▾</button>
+              <div id="clone-menu-popover" class="clone-menu-popover no-print" role="menu" style="display: none;">
+                <button type="button" class="clone-menu-item" role="menuitem" data-shift="0">그대로 복제</button>
+                <button type="button" class="clone-menu-item" role="menuitem" data-shift="1">다음 날로 복제 (+1일)</button>
+                <button type="button" class="clone-menu-item" role="menuitem" data-shift="7">다음 주로 복제 (+7일, 같은 요일)</button>
+              </div>
+            </div>
             <button type="button" id="btn-delete-session" class="btn btn-danger-outline btn-sm">삭제</button>
             <button type="button" id="btn-session-export" class="btn btn-secondary btn-sm" title="현재 세션을 파일(.nwsession)로 저장">💾 세션 저장</button>
             <button type="button" id="btn-session-import" class="btn btn-secondary btn-sm" title="저장된 세션 파일(.nwsession) 불러오기">📂 불러오기</button>
@@ -123,6 +131,18 @@
                     <input type="radio" name="gapji-eduType" value="newhire" checked> 신규채용자교육
                   </label>
                   <label class="radio-label nowrap-label">
+                    <input type="radio" name="gapji-eduType" value="workchange"> 작업내용 변경 시 교육
+                  </label>
+                  <label class="radio-label nowrap-label">
+                    <input type="radio" name="gapji-eduType" value="contractor"> 특수형태근로종사자
+                  </label>
+                  <label class="radio-label nowrap-label">
+                    <input type="radio" name="gapji-eduType" value="regular"> 근로자 정기교육
+                  </label>
+                  <label class="radio-label nowrap-label">
+                    <input type="radio" name="gapji-eduType" value="supervisor"> 관리감독자교육
+                  </label>
+                  <label class="radio-label nowrap-label">
                     <input type="radio" name="gapji-eduType" value="special"> 위험작업 특별교육
                   </label>
                 </div>
@@ -142,6 +162,10 @@
                   <label class="checkbox-label">
                     <input type="checkbox" id="gapji-include-common-edu" checked>
                     <span>공통 법적 교육내용(10개 항목) 포함</span>
+                  </label>
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="gapji-contractorSpecial">
+                    <span>특수형태근로종사자 대상(제95조 나목) 표시</span>
                   </label>
                   <span id="selected-works-count" class="badge-warning" style="display: none;">선택됨: 0개</span>
                 </div>
@@ -219,11 +243,28 @@
               <div class="form-group">
                 <label for="gapji-headcount">참석 인원 (명)</label>
                 <input type="number" id="gapji-headcount" min="1" value="6" required>
+                <span id="gapji-headcount-auto-hint" class="field-help" style="display: none;">명단 선택 수로 자동 계산</span>
               </div>
               <div class="form-group">
                 <label for="gapji-timeText">본 교육 시간 표기</label>
                 <input type="text" id="gapji-timeText" list="dl-gapji-timeText" value="2시간(08:00~10:00)" required placeholder="예: 2시간(08:00~10:00)">
                 <datalist id="dl-gapji-timeText"></datalist>
+                <!-- NW-43: 교육시간 법정 기준 점검 도우미 (인쇄 제외) -->
+                <div id="edu-hours-helper" class="edu-hours-helper no-print" style="display: none;">
+                  <div class="edu-hours-controls">
+                    <label class="edu-hours-label" for="gapji-workerClass" id="lbl-gapji-workerClass">대상 구분</label>
+                    <select id="gapji-workerClass" class="form-select form-select-sm">
+                      <option value="daily">일용·1주 이하 기간제</option>
+                      <option value="short">1주 초과~1개월 이하 기간제</option>
+                      <option value="other">그 밖의 근로자</option>
+                    </select>
+                    <label class="checkbox-label edu-hours-short-chk" id="wrap-shortTermWork" style="display: none;">
+                      <input type="checkbox" id="gapji-shortTermWork">
+                      <span>단기간·간헐적 작업</span>
+                    </label>
+                  </div>
+                  <div id="edu-hours-status" class="edu-hours-status"></div>
+                </div>
               </div>
               <div class="form-group" id="msds-time-group">
                 <label for="gapji-msdsTimeText">MSDS 교육 시간 표기</label>
@@ -236,6 +277,35 @@
                 <datalist id="dl-gapji-contractor"></datalist>
               </div>
             </div>
+
+            <!-- NW-42: 회차별 참석자 명단 선택 -->
+            <details class="gapji-roster-details" id="gapji-roster-details">
+              <summary>참석자 명단 <span id="gapji-roster-summary-count">(선택 0명)</span></summary>
+              <div class="gapji-roster-body">
+                <div id="gapji-roster-empty-hint" class="gapji-roster-empty" style="display: none;">
+                  <span>설정 탭에서 근로자 명단을 먼저 등록하세요.</span>
+                  <button type="button" id="btn-goto-settings-workers" class="btn btn-sm btn-secondary">설정 탭으로 이동</button>
+                </div>
+                <div id="gapji-roster-controls" class="gapji-roster-controls" style="display: none;">
+                  <div class="gapji-roster-toolbar">
+                    <button type="button" id="btn-roster-select-all" class="btn btn-sm btn-secondary">전체 선택</button>
+                    <button type="button" id="btn-roster-clear-all" class="btn btn-sm btn-secondary">전체 해제</button>
+                    <span id="gapji-roster-selected-badge" class="field-help">선택: 0명</span>
+                  </div>
+                  <div id="gapji-roster-list" class="gapji-roster-list"></div>
+                </div>
+                <div class="gapji-roster-print-opts">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="gapji-includeRoster">
+                    <span>참석자 명단 쪽 출력</span>
+                  </label>
+                  <div class="gapji-roster-blank-wrap">
+                    <label for="gapji-rosterExtraBlank">수기 기재용 빈 줄</label>
+                    <input type="number" id="gapji-rosterExtraBlank" min="0" max="30" value="0">
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- 3. 교육내용 및 추가 문구 -->
@@ -248,8 +318,28 @@
               </div>
             </div>
             <div class="form-group">
+              <label class="checkbox-label" style="margin-bottom: 6px;">
+                <input type="checkbox" id="gapji-showExtra" checked>
+                <span>갑지에 [기타 현장 추가] 칸 출력</span>
+              </label>
               <label for="gapji-extraNote">[기타 현장 추가] 문구</label>
               <textarea id="gapji-extraNote" rows="3" placeholder="- 법적 포함 사항 외에는 현장 여건에 맞게 조율 및 추가하여 작성 가능."></textarea>
+            </div>
+            <div class="form-group" id="msds-extra-group">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <label for="gapji-msdsExtra">[기타물질] 문구 (MSDS 갑지)</label>
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" id="btn-clear-msdsExtra" class="btn btn-sm btn-secondary">전체 비우기</button>
+                  <button type="button" id="btn-reset-msdsExtra" class="btn btn-sm btn-secondary">기본값 복원</button>
+                </div>
+              </div>
+              <div id="msds-preset-bar" class="msds-preset-bar no-print" style="display: none;">
+                <div class="msds-preset-header">공종 선택 (클릭 시 추가/제거)</div>
+                <div id="msds-preset-chips" class="msds-preset-chips"></div>
+              </div>
+              <textarea id="gapji-msdsExtra" rows="3" maxlength="1000" placeholder="쉼표로 구분해 현장에서 쓰는 물질을 입력"></textarea>
+              <div id="msds-line-guard" class="msds-line-guard no-print">예상 3줄 / 최대 3줄</div>
+              <span class="field-help">쉼표로 구분해 현장에서 쓰는 물질을 추가·삭제하세요. 비우면 칸이 비어 출력됩니다.</span>
             </div>
           </div>
 
@@ -720,6 +810,38 @@
             </div>
           </div>
 
+          <!-- NW-42: 근로자 명단 관리 카드 -->
+          <div class="card settings-card workers-card" id="settings-workers-card" style="grid-column: 1 / -1;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <h3 class="card-title" style="margin-bottom: 4px;">근로자 명단</h3>
+              <span id="workers-count-badge" class="field-help">0명 / 500명</span>
+            </div>
+            <p class="card-desc" style="margin-top: 0; margin-bottom: 10px;">
+              성명은 이 PC(앱 데이터)에만 저장되며 외부로 전송되지 않습니다. 세션 저장(.nwsession)에는 선택한 참석자의 성명·직종이 포함됩니다.
+            </p>
+            <div class="worker-add-row">
+              <input type="text" id="worker-input-name" maxlength="20" placeholder="성명 (필수, 1~20자)">
+              <input type="text" id="worker-input-job" maxlength="20" list="dl-worker-jobs" placeholder="직종 (예: 형틀목공, 선택)">
+              <datalist id="dl-worker-jobs"></datalist>
+              <button type="button" id="btn-add-worker" class="btn btn-primary btn-sm">추가</button>
+            </div>
+            <div class="workers-table-wrap">
+              <table class="workers-table">
+                <thead>
+                  <tr>
+                    <th style="width: 52px;">번호</th>
+                    <th>성명</th>
+                    <th>직종</th>
+                    <th style="width: 130px;">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="workers-table-body">
+                  <tr><td colspan="4" class="empty-hint">등록된 근로자가 없습니다.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- NW-17: 데이터 백업 및 복원 관리 카드 -->
           <div class="card settings-card backup-card" style="grid-column: 1 / -1;">
             <h3 class="card-title">데이터 백업 및 복원 관리</h3>
@@ -803,6 +925,9 @@
           <div class="a4-sheet" id="sheet-msds">
             <!-- JS에서 msds 양식 렌더링 -->
           </div>
+
+          <!-- NW-42: 참석자 명단 시트들 (MSDS 뒤, 교안 앞) -->
+          <div id="sheets-roster-container" class="sheets-roster-container"></div>
 
           <!-- NW-10: 교안 자료 시트들 (특별교육 공종 교안 PDF A4) -->
           <div id="sheets-lesson-container" class="sheets-lesson-container">
@@ -970,13 +1095,14 @@
           <details class="guide-item">
             <summary>1. 시작하기 (교육 회차 · 세션 관리)</summary>
             <div class="guide-item-body">
-              <p>교육 1회차는 1개의 세션으로 저장됩니다. 갑지 작성 탭 상단의 드롭다운에서 회차를 전환하고, <strong>+ 새 교육</strong>, <strong>복제</strong>, <strong>삭제</strong> 버튼으로 관리할 수 있습니다. 회차 이름을 비워 두면 날짜와 교육종류 기준으로 자동 이름이 부여되며, 같은 날 여러 회차를 만들면 <code>· 1회차</code>, <code>· 2회차</code> 순으로 자동 구분됩니다.</p>
+              <p>교육 1회차는 1개의 세션으로 저장됩니다. 갑지 작성 탭 상단의 드롭다운에서 회차를 전환하고, <strong>+ 새 교육</strong>, <strong>복제</strong>, <strong>삭제</strong> 버튼으로 관리할 수 있습니다. <strong>복제</strong> 옆 <code>▾</code> 메뉴로 다음 날(+1일)이나 다음 주(+7일) 날짜로 바로 복제할 수도 있습니다. 회차 이름을 비워 두면 날짜와 교육종류 기준으로 자동 이름이 부여되며, 같은 날 여러 회차를 만들면 <code>· 1회차</code>, <code>· 2회차</code> 순으로 자동 구분됩니다.</p>
+              <p><strong>교육시간 법정 기준 점검:</strong> 본 교육 시간 표기 아래 도우미는 [별표 4] 기준 참고용이며 최종 판단은 사업주 책임입니다(영 별표 1 등 1/2 감경 규정은 미반영).</p>
             </div>
           </details>
           <details class="guide-item">
             <summary>2. 갑지 작성 (신규채용 · 특별교육 · MSDS · 현장사진)</summary>
             <div class="guide-item-body">
-              <p>교육종류(신규채용자교육 / 위험작업 특별교육)를 선택하고, 특별교육일 때는 검색창과 체크목록으로 해당 공종(40종)을 선택합니다. 현장사진 2장은 드래그앤드롭·파일 선택 외에도 <strong>갑지 작성</strong> 탭에서 <code>Ctrl+V</code>로 바로 붙여넣을 수 있습니다(다른 탭에서는 동작하지 않습니다).</p>
+              <p>교육종류(신규채용자교육 / 작업내용 변경 시 교육 / 특수형태근로종사자 / 근로자 정기교육 / 관리감독자교육 / 위험작업 특별교육)를 선택하고, 위험작업 특별교육 선택 시 작업 목록 상단의 <strong>특수형태근로종사자 대상(제95조 나목) 표시</strong> 옵션으로 갑지에 <code>(특수형태근로)</code>를 부기할 수 있습니다. 특별교육일 때는 검색창과 체크목록으로 해당 공종(40종)을 선택합니다. MSDS 갑지 <code>[기타물질]</code>은 공종 선택 칩(기타·공통 포함)으로 골라 넣거나 직접 입력할 수 있으며, 3줄 가드로 출력 분량을 미리 확인할 수 있습니다. 현장사진 2장은 드래그앤드롭·파일 선택 외에도 <strong>갑지 작성</strong> 탭에서 <code>Ctrl+V</code>로 바로 붙여넣을 수 있습니다(다른 탭에서는 동작하지 않습니다).</p>
             </div>
           </details>
           <details class="guide-item">

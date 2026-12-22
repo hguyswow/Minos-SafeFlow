@@ -899,3 +899,404 @@
     display: none !important;
   }
 }
+
+/* NW-41: 회차 복제 날짜 이동 드롭다운 메뉴 */
+.clone-split-group {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.clone-split-group #btn-clone-session {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.btn-clone-caret {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(148, 163, 184, 0.45);
+  padding-left: 6px;
+  padding-right: 6px;
+  min-width: 24px;
+}
+
+.clone-menu-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: auto;
+  z-index: 250;
+  width: max-content;
+  min-width: 215px;
+  max-width: calc(100vw - 24px);
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clone-menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.clone-menu-item:hover,
+.clone-menu-item:focus-visible {
+  background: #eff6ff;
+  color: #1d4ed8;
+  outline: none;
+}
+
+:root[data-theme="dark"] .clone-menu-popover {
+  background: #1e293b;
+  border-color: #475569;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .clone-menu-item {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .clone-menu-item:hover,
+:root[data-theme="dark"] .clone-menu-item:focus-visible {
+  background: #334155;
+  color: #93c5fd;
+}
+
+/* NW-42: 근로자 명단 관리 & 회차별 참석자 선택 & A4 명단 시트 */
+.worker-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.worker-add-row input[type="text"] {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+.workers-table-wrap {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 6px;
+}
+.workers-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.workers-table th,
+.workers-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  text-align: left;
+}
+.workers-table th {
+  background: var(--bg-surface-alt, #f8fafc);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.workers-table td input[type="text"] {
+  width: 100%;
+  padding: 3px 6px;
+  font-size: 0.83rem;
+}
+.gapji-roster-details {
+  margin-top: 12px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--bg-surface-alt, #f8fafc);
+}
+.gapji-roster-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.gapji-roster-body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gapji-roster-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #64748b);
+}
+.gapji-roster-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.gapji-roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 6px;
+  background: var(--bg-surface, #ffffff);
+}
+.gapji-roster-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.83rem;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gapji-roster-print-opts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border-color, #cbd5e1);
+}
+.gapji-roster-blank-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.gapji-roster-blank-wrap input[type="number"] {
+  width: 68px;
+}
+
+/* A4 참석자 명단 시트 */
+.sheets-roster-container {
+  display: contents;
+}
+.sheet-roster {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #000000;
+  background: #ffffff;
+}
+.roster-sheet-title {
+  text-align: center;
+  font-size: 16pt;
+  font-weight: 700;
+  letter-spacing: 2pt;
+  margin-bottom: 8pt;
+}
+.roster-meta-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8.5pt;
+  margin-bottom: 7pt;
+  border: 1pt solid #000000;
+}
+.roster-meta-table th,
+.roster-meta-table td {
+  border: 0.8pt solid #000000;
+  padding: 3pt 5pt;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster-meta-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+  text-align: center;
+  width: 62pt;
+}
+.roster-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8.5pt;
+  border: 1pt solid #000000;
+}
+.roster-list-table th,
+.roster-list-table td {
+  border: 0.75pt solid #000000;
+  padding: 0 5pt;
+  height: 21.5pt;
+  vertical-align: middle;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster-list-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+  height: 23pt;
+}
+.roster-sheet-footer {
+  margin-top: 8pt;
+  text-align: right;
+  font-size: 9.5pt;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .gapji-roster-details {
+  background: #1e293b;
+  border-color: #334155;
+}
+:root[data-theme="dark"] .gapji-roster-list {
+  background: #0f172a;
+  border-color: #334155;
+}
+:root[data-theme="dark"] .workers-table th {
+  background: #1e293b;
+}
+@media print {
+  .sheet-roster {
+    break-after: page;
+    page-break-after: always;
+  }
+}
+
+/* NW-43: 교육시간 법정 기준 점검 도우미 */
+.edu-hours-helper {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-surface-alt, #f8fafc);
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.edu-hours-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.edu-hours-label {
+  font-weight: 600;
+  font-size: 0.76rem;
+  color: var(--text-secondary, #475569);
+  margin: 0;
+}
+.form-select-sm {
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  height: auto;
+  min-width: 150px;
+}
+.edu-hours-short-chk {
+  font-size: 0.78rem;
+  margin-left: 2px;
+}
+.edu-hours-status {
+  line-height: 1.35;
+  color: var(--text-secondary, #475569);
+}
+.edu-hours-status.is-ok {
+  color: #15803d;
+}
+.edu-hours-status.is-warn {
+  color: #b45309;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .edu-hours-helper {
+  background: #1e293b;
+  border-color: #334155;
+}
+:root[data-theme="dark"] .edu-hours-status.is-ok {
+  color: #4ade80;
+}
+:root[data-theme="dark"] .edu-hours-status.is-warn {
+  color: #fbbf24;
+}
+
+/* NW-45: MSDS 공종별 프리셋 칩 & 3줄 가드 */
+.msds-preset-bar {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-surface-alt, #f8fafc);
+}
+.msds-preset-header {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary, #475569);
+  margin-bottom: 5px;
+}
+.msds-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.msds-preset-chip {
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-main, #1e293b);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.msds-preset-chip:hover {
+  border-color: #3b82f6;
+  color: #1d4ed8;
+}
+.msds-preset-chip.is-active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+}
+.msds-line-guard {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--text-secondary, #475569);
+}
+.msds-line-guard.is-warn {
+  color: #c2410c;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .msds-preset-bar {
+  background: #1e293b;
+  border-color: #334155;
+}
+:root[data-theme="dark"] .msds-preset-chip {
+  background: #0f172a;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+:root[data-theme="dark"] .msds-preset-chip.is-active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .msds-line-guard.is-warn {
+  color: #fb923c;
+}
