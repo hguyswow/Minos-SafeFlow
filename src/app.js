@@ -52,7 +52,9 @@ const appState = {
       includeRoster: false,
       rosterExtraBlank: 0,
       workerClass: "daily",
+      regularClass: "other",
       shortTermWork: false,
+      skipEduHoursCheck: false,
       photos: ["sample_photo_1.jpg", "sample_photo_2.jpg"],
       extraNote: "- 작업환경의 점검 요령과 방법에 관한 사항\n- 붕괴 방지용 구조물 설치 및 안전작업 방법에 관한 사항\n- 재료의 운반 및 취급·설치의 안전기준에 관한 사항\n- 보호구의 종류 및 사용에 관한 사항\n- 소화설비의 설치장소 및 사용방법에 관한 사항\n- 그 밖에 안전·보건관리에 필요한 사항",
       selectedAttaches: [],
@@ -64,6 +66,7 @@ const appState = {
   customAttaches: [],
   nextCustomAttachId: 1001,
   hiddenAttachIds: [],
+  attachOverrides: {},
   attachLayoutPresets: [],
   workers: []
 };
@@ -295,7 +298,9 @@ function createDefaultSession() {
     includeRoster: false,
     rosterExtraBlank: 0,
     workerClass: "daily",
+    regularClass: "other",
     shortTermWork: false,
+    skipEduHoursCheck: false,
     photos: ["", ""],
     extraNote: legalTexts.newhire?.defaultExtra || NEWHIRE_DEFAULT_EXTRA,
     selectedAttaches: [],
@@ -770,9 +775,11 @@ async function loadAndApplyState() {
         s.rosterExtraBlank = (Number.isInteger(s.rosterExtraBlank) && s.rosterExtraBlank >= 0 && s.rosterExtraBlank <= 30)
           ? s.rosterExtraBlank
           : 0;
-        // NW-43: 교육시간 대상 구분/단기·간헐 작업 보정
+        // NW-43/NW-50: 교육시간 대상 구분/단기·간헐 작업 보정
         if (!["daily", "short", "other"].includes(s.workerClass)) s.workerClass = "daily";
+        if (!["other", "office", "sales"].includes(s.regularClass)) s.regularClass = "other";
         if (typeof s.shortTermWork !== "boolean") s.shortTermWork = false;
+        if (typeof s.skipEduHoursCheck !== "boolean") s.skipEduHoursCheck = false;
       });
 
       // NW-32: 사용자 추가 첨부 서식 및 숨김 내장 서식 보정
@@ -792,6 +799,16 @@ async function loadAndApplyState() {
       } else {
         appState.hiddenAttachIds = [];
       }
+      const nextOverrides = {};
+      if (parsed.attachOverrides && typeof parsed.attachOverrides === "object" && !Array.isArray(parsed.attachOverrides)) {
+        for (const [k, v] of Object.entries(parsed.attachOverrides)) {
+          const numId = parseInt(k, 10);
+          if (String(numId) === k && numId >= 1 && numId < 1001 && typeof v === "string" && v.trim()) {
+            nextOverrides[String(numId)] = v.trim();
+          }
+        }
+      }
+      appState.attachOverrides = nextOverrides;
       const maxCustomId = appState.customAttaches.reduce((mx, a) => Math.max(mx, a.id), 1000);
       const parsedNextId = Number.isInteger(parsed.nextCustomAttachId) ? parsed.nextCustomAttachId : 1001;
       appState.nextCustomAttachId = Math.max(maxCustomId + 1, parsedNextId, 1001);
@@ -1675,8 +1692,13 @@ function initSessionToolbarEvents() {
 
     clonePopover.querySelectorAll(".clone-menu-item").forEach((item) => {
       item.addEventListener("click", () => {
-        const shiftDays = parseInt(item.getAttribute("data-shift") || "0", 10) || 0;
+        const action = item.getAttribute("data-action");
         closeCloneMenu(false);
+        if (action === "monthly") {
+          openMonthlyCloneModal();
+          return;
+        }
+        const shiftDays = parseInt(item.getAttribute("data-shift") || "0", 10) || 0;
         cloneCurrentSessionWithShift(shiftDays);
       });
     });
@@ -3276,12 +3298,14 @@ let currentEditorAttachId = 1;
 let selectedOverlayId = null;
 const imageBlobUrlCache = new Map();
 let isAddingCustomAttach = false;
+let isRotatingAttach = false;
 
 function rebuildAttachList() {
   const hiddenSet = new Set(Array.isArray(appState.hiddenAttachIds) ? appState.hiddenAttachIds : []);
+  const overrides = (appState.attachOverrides && typeof appState.attachOverrides === "object") ? appState.attachOverrides : {};
   const visibleBuiltins = builtinAttachList
     .filter((b) => !hiddenSet.has(b.id))
-    .map((b) => ({ ...b, isCustom: false }));
+    .map((b) => ({ ...b, isCustom: false, overrideFile: typeof overrides[String(b.id)] === "string" ? overrides[String(b.id)] : "" }));
   const customs = (Array.isArray(appState.customAttaches) ? appState.customAttaches : [])
     .map((c) => ({ ...c, isCustom: true }))
     .sort((a, b) => a.id - b.id);
@@ -3294,7 +3318,251 @@ async function attachImageSrc(item) {
   if (item.id >= 1001 || item.isCustom) {
     return await getImageBlobUrl(item.file);
   }
+  const overrideFile = item.overrideFile || (appState.attachOverrides && appState.attachOverrides[String(item.id)]);
+  if (overrideFile) {
+    const ovUrl = await getImageBlobUrl(overrideFile);
+    if (ovUrl) return ovUrl;
+  }
   return `assets/attach/${item.file}`;
+}
+
+function setAttachRotationButtonsDisabled(disabled) {
+  ["btn-attach-rot-ccw", "btn-attach-rot-cw", "btn-attach-rot-180", "btn-attach-rot-restore"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = Boolean(disabled);
+  });
+}
+
+function getAttachOverlayImpact(pageId) {
+  let totalOverlays = 0;
+  let affectedSessions = 0;
+  for (const s of (appState.sessions || [])) {
+    if (!s || !Array.isArray(s.attachOverlays)) continue;
+    const cnt = s.attachOverlays.filter((o) => o && o.page === pageId).length;
+    if (cnt > 0) {
+      totalOverlays += cnt;
+      affectedSessions += 1;
+    }
+  }
+  return { totalOverlays, affectedSessions };
+}
+
+async function cleanupAttachPageOverlays(pageId) {
+  for (const s of (appState.sessions || [])) {
+    if (s && Array.isArray(s.attachOverlays)) {
+      const hasSelected = s.attachOverlays.some((o) => o && o.page === pageId && o.id === selectedOverlayId);
+      if (hasSelected) selectedOverlayId = null;
+      s.attachOverlays = s.attachOverlays.filter((o) => !o || o.page !== pageId);
+    }
+  }
+  if (Array.isArray(appState.attachLayoutPresets)) {
+    for (const preset of appState.attachLayoutPresets) {
+      if (!preset || typeof preset !== "object" || !Array.isArray(preset.overlays)) continue;
+      const removedOvs = preset.overlays.filter((o) => o && o.page === pageId && o.type !== "text" && o.imageFile);
+      for (const rov of removedOvs) {
+        try { await tauriInvoke("delete_image", { name: rov.imageFile }); } catch (_) { }
+      }
+      preset.overlays = preset.overlays.filter((o) => !o || o.page !== pageId);
+    }
+  }
+}
+
+function bakeRotatedAttachPngBytes(srcUrl, deg) {
+  return new Promise((resolve, reject) => {
+    if (!srcUrl) {
+      reject(new Error("원본 서식 이미지를 찾을 수 없습니다."));
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          reject(new Error("서식 이미지 크기를 읽을 수 없습니다."));
+          return;
+        }
+        const srcCanvas = document.createElement("canvas");
+        srcCanvas.width = w;
+        srcCanvas.height = h;
+        const sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+        sctx.fillStyle = "#ffffff";
+        sctx.fillRect(0, 0, w, h);
+        sctx.drawImage(img, 0, 0, w, h);
+
+        const data = sctx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        for (let y = 0; y < h; y++) {
+          const rowOff = y * w * 4;
+          for (let x = 0; x < w; x++) {
+            const idx = rowOff + x * 4;
+            if (data[idx + 3] > 20 && (data[idx] < 245 || data[idx + 1] < 245 || data[idx + 2] < 245)) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        let sx = 0, sy = 0, sw = w, sh = h;
+        if (maxX >= minX && maxY >= minY) {
+          const pad = 20;
+          sx = Math.max(0, minX - pad);
+          sy = Math.max(0, minY - pad);
+          const ex = Math.min(w, maxX + 1 + pad);
+          const ey = Math.min(h, maxY + 1 + pad);
+          sw = Math.max(1, ex - sx);
+          sh = Math.max(1, ey - sy);
+        }
+
+        const normDeg = ((deg % 360) + 360) % 360;
+        const rw = (normDeg === 90 || normDeg === 270) ? sh : sw;
+        const rh = (normDeg === 90 || normDeg === 270) ? sw : sh;
+
+        const rotCanvas = document.createElement("canvas");
+        rotCanvas.width = rw;
+        rotCanvas.height = rh;
+        const rctx = rotCanvas.getContext("2d", { alpha: false });
+        rctx.fillStyle = "#ffffff";
+        rctx.fillRect(0, 0, rw, rh);
+        rctx.save();
+        rctx.translate(rw / 2, rh / 2);
+        rctx.rotate((normDeg * Math.PI) / 180);
+        rctx.drawImage(srcCanvas, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+        rctx.restore();
+
+        const targetW = 1240;
+        const targetH = 1754;
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = targetW;
+        outCanvas.height = targetH;
+        const octx = outCanvas.getContext("2d", { alpha: false });
+        octx.fillStyle = "#ffffff";
+        octx.fillRect(0, 0, targetW, targetH);
+
+        const scale = Math.min(targetW / rw, targetH / rh);
+        const drawW = Math.round(rw * scale);
+        const drawH = Math.round(rh * scale);
+        const dx = Math.round((targetW - drawW) / 2);
+        const dy = Math.round((targetH - drawH) / 2);
+        octx.drawImage(rotCanvas, dx, dy, drawW, drawH);
+
+        outCanvas.toBlob(async (blob) => {
+          if (!blob) {
+            reject(new Error("회전 PNG 생성에 실패했습니다."));
+            return;
+          }
+          const buf = await blob.arrayBuffer();
+          resolve(new Uint8Array(buf));
+        }, "image/png");
+      } catch (err) {
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      reject(new Error("서식 이미지를 불러올 수 없습니다."));
+    };
+    img.src = srcUrl;
+  });
+}
+
+async function rotateActiveAttachItem(deg) {
+  if (isRotatingAttach) return;
+  const activeItem = attachList.find((a) => a.id === currentEditorAttachId);
+  if (!activeItem) return;
+
+  const impact = getAttachOverlayImpact(activeItem.id);
+  if (impact.totalOverlays > 0) {
+    const ok = confirm(`이 서식에 배치된 서명/도장·글상자 ${impact.totalOverlays}개(회차 ${impact.affectedSessions}개)는 회전하면 위치가 맞지 않아 삭제됩니다. 계속할까요?`);
+    if (!ok) return;
+  }
+
+  isRotatingAttach = true;
+  setAttachRotationButtonsDisabled(true);
+  let savedNewFile = "";
+  try {
+    const srcUrl = await attachImageSrc(activeItem);
+    const pngBytes = await bakeRotatedAttachPngBytes(srcUrl, deg);
+    const safeName = `attach_rot_${activeItem.id}_${Date.now()}.png`;
+    const savedName = await tauriInvoke("save_image", { name: safeName, bytes: Array.from(pngBytes) });
+    savedNewFile = (typeof savedName === "string" && savedName) ? savedName : safeName;
+
+    const isCustom = activeItem.id >= 1001 || activeItem.isCustom;
+    let oldFile = "";
+    if (isCustom) {
+      const target = (appState.customAttaches || []).find((c) => c.id === activeItem.id);
+      if (!target) throw new Error("추가 서식 정보를 찾을 수 없습니다.");
+      oldFile = target.file;
+      target.file = savedNewFile;
+    } else {
+      if (!appState.attachOverrides || typeof appState.attachOverrides !== "object") {
+        appState.attachOverrides = {};
+      }
+      oldFile = appState.attachOverrides[String(activeItem.id)] || "";
+      appState.attachOverrides[String(activeItem.id)] = savedNewFile;
+    }
+
+    if (oldFile && oldFile !== savedNewFile) {
+      if (imageBlobUrlCache.has(oldFile)) {
+        try { URL.revokeObjectURL(imageBlobUrlCache.get(oldFile)); } catch (_) { }
+        imageBlobUrlCache.delete(oldFile);
+      }
+      try { await tauriInvoke("delete_image", { name: oldFile }); } catch (_) { }
+    }
+
+    await cleanupAttachPageOverlays(activeItem.id);
+    rebuildAttachList();
+    renderAttachCardsList();
+    await renderAttachEditor();
+    onSessionDataChanged();
+    setStatus(`"${activeItem.title}" 문서 방향을 회전했습니다.`);
+  } catch (err) {
+    if (savedNewFile) {
+      try { await tauriInvoke("delete_image", { name: savedNewFile }); } catch (_) { }
+    }
+    setStatus(`문서 회전 실패: ${err?.message || err}`, true);
+  } finally {
+    isRotatingAttach = false;
+    setAttachRotationButtonsDisabled(false);
+  }
+}
+
+async function restoreActiveBuiltinAttachDirection() {
+  if (isRotatingAttach) return;
+  const activeItem = attachList.find((a) => a.id === currentEditorAttachId);
+  if (!activeItem || activeItem.id >= 1001 || activeItem.isCustom) return;
+  const oldFile = appState.attachOverrides && appState.attachOverrides[String(activeItem.id)];
+  if (!oldFile) return;
+
+  const impact = getAttachOverlayImpact(activeItem.id);
+  if (impact.totalOverlays > 0) {
+    const ok = confirm(`이 서식에 배치된 서명/도장·글상자 ${impact.totalOverlays}개(회차 ${impact.affectedSessions}개)는 회전하면 위치가 맞지 않아 삭제됩니다. 계속할까요?`);
+    if (!ok) return;
+  }
+
+  isRotatingAttach = true;
+  setAttachRotationButtonsDisabled(true);
+  try {
+    delete appState.attachOverrides[String(activeItem.id)];
+    if (imageBlobUrlCache.has(oldFile)) {
+      try { URL.revokeObjectURL(imageBlobUrlCache.get(oldFile)); } catch (_) { }
+      imageBlobUrlCache.delete(oldFile);
+    }
+    try { await tauriInvoke("delete_image", { name: oldFile }); } catch (_) { }
+
+    await cleanupAttachPageOverlays(activeItem.id);
+    rebuildAttachList();
+    renderAttachCardsList();
+    await renderAttachEditor();
+    onSessionDataChanged();
+    setStatus(`"${activeItem.title}" 문서를 원본 방향으로 복원했습니다.`);
+  } catch (err) {
+    setStatus(`원본 복원 실패: ${err?.message || err}`, true);
+  } finally {
+    isRotatingAttach = false;
+    setAttachRotationButtonsDisabled(false);
+  }
 }
 
 function sanitizeAttachTitle(rawName, fallback) {
@@ -3330,12 +3598,20 @@ function normalizeImageToA4PngBytes(file) {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, targetW, targetH);
 
-        const scale = Math.min(targetW / w, targetH / h);
+        const scale = (w > h) ? Math.min(targetW / h, targetH / w) : Math.min(targetW / w, targetH / h);
         const drawW = Math.round(w * scale);
         const drawH = Math.round(h * scale);
-        const dx = Math.round((targetW - drawW) / 2);
-        const dy = Math.round((targetH - drawH) / 2);
-        ctx.drawImage(img, dx, dy, drawW, drawH);
+        if (w > h) {
+          ctx.save();
+          ctx.translate(targetW / 2, targetH / 2);
+          ctx.rotate(Math.PI / 2);
+          ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+          ctx.restore();
+        } else {
+          const dx = Math.round((targetW - drawW) / 2);
+          const dy = Math.round((targetH - drawH) / 2);
+          ctx.drawImage(img, dx, dy, drawW, drawH);
+        }
 
         canvas.toBlob(async (blob) => {
           if (!blob) {
@@ -3388,8 +3664,10 @@ async function renderPdfToAttachPages(file) {
   for (let p = 1; p <= maxPages; p++) {
     const page = await doc.getPage(p);
     const vp1 = page.getViewport({ scale: 1.0 });
-    const scale = Math.min(targetW / vp1.width, targetH / vp1.height);
-    const vp = page.getViewport({ scale });
+    const rot = vp1.width > vp1.height ? ((page.rotate || 0) + 90) % 360 : null;
+    const vpBase = rot !== null ? page.getViewport({ scale: 1.0, rotation: rot }) : vp1;
+    const scale = Math.min(targetW / vpBase.width, targetH / vpBase.height);
+    const vp = rot !== null ? page.getViewport({ scale, rotation: rot }) : page.getViewport({ scale });
 
     const rc = document.createElement("canvas");
     rc.width = Math.round(vp.width);
@@ -3795,6 +4073,11 @@ async function renderAttachEditor() {
   const isCustom = activeItem.id >= 1001 || activeItem.isCustom;
   if (badge) badge.textContent = isCustom ? "추가 서식 편집 중" : `${activeItem.id}번 문서 편집 중`;
   if (title) title.textContent = activeItem.title;
+  const restoreRotBtn = document.getElementById("btn-attach-rot-restore");
+  if (restoreRotBtn) {
+    const hasOverride = !isCustom && Boolean(appState.attachOverrides && appState.attachOverrides[String(activeItem.id)]);
+    restoreRotBtn.style.display = hasOverride ? "inline-flex" : "none";
+  }
   if (canvasBg) {
     const bgSrc = await attachImageSrc(activeItem);
     canvasBg.src = bgSrc;
@@ -4155,6 +4438,16 @@ function initAttachTabEvents() {
       onSessionDataChanged();
     });
   }
+
+  // 2-2. NW-53: 첨부 문서 페이지별 방향 회전 버튼
+  const btnAttachRotCcw = document.getElementById("btn-attach-rot-ccw");
+  const btnAttachRotCw = document.getElementById("btn-attach-rot-cw");
+  const btnAttachRot180 = document.getElementById("btn-attach-rot-180");
+  const btnAttachRotRestore = document.getElementById("btn-attach-rot-restore");
+  if (btnAttachRotCcw) btnAttachRotCcw.addEventListener("click", () => rotateActiveAttachItem(-90));
+  if (btnAttachRotCw) btnAttachRotCw.addEventListener("click", () => rotateActiveAttachItem(90));
+  if (btnAttachRot180) btnAttachRot180.addEventListener("click", () => rotateActiveAttachItem(180));
+  if (btnAttachRotRestore) btnAttachRotRestore.addEventListener("click", () => restoreActiveBuiltinAttachDirection());
 
   // 3. 결재 슬롯 빠른 도장 추가 버튼들
   document.querySelectorAll(".btn-quick-stamp").forEach((btn) => {
@@ -7520,8 +7813,14 @@ function validateSessionPackage(obj) {
   if (obj.session.workerClass !== undefined && !["daily", "short", "other"].includes(obj.session.workerClass)) {
     return { ok: false, error: "세션 근로자 대상 구분(workerClass)이 올바르지 않습니다." };
   }
+  if (obj.session.regularClass !== undefined && !["other", "office", "sales"].includes(obj.session.regularClass)) {
+    return { ok: false, error: "세션 정기교육 대상 구분(regularClass)이 올바르지 않습니다." };
+  }
   if (obj.session.shortTermWork !== undefined && typeof obj.session.shortTermWork !== "boolean") {
     return { ok: false, error: "세션 단기간·간헐적 작업 여부(shortTermWork) 형식이 올바르지 않습니다." };
+  }
+  if (obj.session.skipEduHoursCheck !== undefined && typeof obj.session.skipEduHoursCheck !== "boolean") {
+    return { ok: false, error: "세션 교육시간 점검 건너뛰기 여부(skipEduHoursCheck)가 올바르지 않습니다." };
   }
   if (obj.roster !== undefined) {
     if (!Array.isArray(obj.roster) || obj.roster.length > 500) {
@@ -7678,7 +7977,9 @@ async function importSessionPackage(obj) {
     ? newSession.rosterExtraBlank
     : 0;
   if (!["daily", "short", "other"].includes(newSession.workerClass)) newSession.workerClass = "daily";
+  if (!["other", "office", "sales"].includes(newSession.regularClass)) newSession.regularClass = "other";
   if (typeof newSession.shortTermWork !== "boolean") newSession.shortTermWork = false;
+  if (typeof newSession.skipEduHoursCheck !== "boolean") newSession.skipEduHoursCheck = false;
 
   // NW-42: 패키지 roster 복원 및 근로자 ID 매핑
   if (!Array.isArray(appState.workers)) appState.workers = [];
@@ -8402,22 +8703,228 @@ function parseEduMinutes(timeText) {
   return { minutes, mismatch, rangeMinutes, textMinutes, inputText };
 }
 
+function getEduPeriodMonths(period) {
+  if (period === "매반기") return 6;
+  if (period === "연간") return 12;
+  return 12;
+}
+
+function formatEduMinutes(totalMinutes) {
+  const mins = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h}시간 ${m}분`;
+  if (h > 0) return `${h}시간`;
+  return `${m}분`;
+}
+
+function buildRecommendedTimeText(targetHours, period, baseTimeText) {
+  const months = getEduPeriodMonths(period);
+  const legalMinutes = Math.round(targetHours * 60);
+  const monthlyMinutes = Math.ceil(legalMinutes / months);
+  let startMin = 8 * 60;
+  if (typeof baseTimeText === "string" && baseTimeText.trim()) {
+    const m = /(\d{1,2})\s*:\s*(\d{2})/.exec(baseTimeText);
+    if (m) {
+      const sh = parseInt(m[1], 10);
+      const sm = parseInt(m[2], 10);
+      if (sh >= 0 && sh <= 23 && sm >= 0 && sm <= 59) {
+        startMin = sh * 60 + sm;
+      }
+    }
+  }
+  const endMin = startMin + monthlyMinutes;
+  if (endMin >= 24 * 60) {
+    return { ok: false, error: "종료 시각이 24:00 이상이 되어 권장 시간을 적용할 수 없습니다." };
+  }
+  const shStr = String(Math.floor(startMin / 60)).padStart(2, "0");
+  const smStr = String(startMin % 60).padStart(2, "0");
+  const ehStr = String(Math.floor(endMin / 60)).padStart(2, "0");
+  const emStr = String(endMin % 60).padStart(2, "0");
+  return {
+    ok: true,
+    minutes: monthlyMinutes,
+    text: `${formatEduMinutes(monthlyMinutes)}(${shStr}:${smStr}~${ehStr}:${emStr})`
+  };
+}
+
+function parseStrictIsoDateLocal(dateStr) {
+  if (typeof dateStr !== "string") return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  const y = parseInt(m[1], 10);
+  const mon = parseInt(m[2], 10);
+  const d = parseInt(m[3], 10);
+  const dt = new Date(y, mon - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mon - 1 || dt.getDate() !== d) return null;
+  return { y, mon, d };
+}
+
+function addMonthsIsoLocal(dateStr, monthsToAdd) {
+  const parsed = parseStrictIsoDateLocal(dateStr);
+  if (!parsed) return { ok: false, date: "", monthNum: 0 };
+  const totalMonths = (parsed.y * 12 + (parsed.mon - 1)) + monthsToAdd;
+  const ty = Math.floor(totalMonths / 12);
+  const tm = totalMonths % 12;
+  const lastDay = new Date(ty, tm + 1, 0).getDate();
+  const td = Math.min(parsed.d, lastDay);
+  return {
+    ok: true,
+    date: `${ty}-${String(tm + 1).padStart(2, "0")}-${String(td).padStart(2, "0")}`,
+    monthNum: tm + 1
+  };
+}
+
+function computeCumulativeEduMinutes(session) {
+  if (!eduHoursData || !session) return null;
+  if (session.eduType !== "regular" && session.eduType !== "supervisor") return null;
+  const baseDate = parseStrictIsoDateLocal(session.date);
+  if (!baseDate) return null;
+
+  const isRegular = session.eduType === "regular";
+  const targetRc = isRegular
+    ? (["other", "office", "sales"].includes(session.regularClass) ? session.regularClass : "other")
+    : "";
+  let targetHours = 0;
+  if (isRegular) {
+    const rg = eduHoursData.regular;
+    if (!rg) return null;
+    targetHours = Number(rg[targetRc] !== undefined ? rg[targetRc] : rg.other);
+  } else {
+    const sv = eduHoursData.supervisor;
+    if (!sv) return null;
+    targetHours = Number(sv.regular);
+  }
+
+  const baseHalf = baseDate.mon <= 6 ? 1 : 2;
+  const periodLabel = isRegular
+    ? `${baseDate.y}년 ${baseHalf === 1 ? "상반기" : "하반기"}`
+    : `${baseDate.y}년`;
+
+  const getSiteKey = (s) => ((s?.siteName || appState.settings?.siteName || "").replace(/\s+/g, ""));
+  const targetSiteKey = getSiteKey(session);
+
+  let totalMinutes = 0;
+  let count = 0;
+  let seenSelf = false;
+  const sessions = Array.isArray(appState.sessions) ? appState.sessions : [];
+
+  for (const item of sessions) {
+    const s = (item && item.id === session.id) ? session : item;
+    if (!s) continue;
+    if (s.id === session.id) {
+      seenSelf = true;
+    } else {
+      if (s.eduType !== session.eduType) continue;
+      if (isRegular) {
+        const rc = ["other", "office", "sales"].includes(s.regularClass) ? s.regularClass : "other";
+        if (rc !== targetRc) continue;
+      }
+      if (getSiteKey(s) !== targetSiteKey) continue;
+      const d = parseStrictIsoDateLocal(s.date);
+      if (!d || d.y !== baseDate.y) continue;
+      if (isRegular && (d.mon <= 6 ? 1 : 2) !== baseHalf) continue;
+    }
+    const p = parseEduMinutes(s.timeText || "");
+    const mins = (p.minutes !== null && p.minutes > 0) ? p.minutes : 0;
+    totalMinutes += mins;
+    count += 1;
+  }
+
+  if (!seenSelf) {
+    const p = parseEduMinutes(session.timeText || "");
+    const mins = (p.minutes !== null && p.minutes > 0) ? p.minutes : 0;
+    totalMinutes += mins;
+    count += 1;
+  }
+
+  const skipCheck = session.skipEduHoursCheck === true;
+  const legalMinutes = Math.round(targetHours * 60);
+  const remainingMinutes = Math.max(0, legalMinutes - totalMinutes);
+  const isMet = totalMinutes >= legalMinutes;
+  const cumLine = skipCheck
+    ? `${periodLabel} 누적: ${count}회 · ${formatEduMinutes(totalMinutes)} / 법정 ${targetHours}시간 (점검 꺼짐)`
+    : `${periodLabel} 누적: ${count}회 · ${formatEduMinutes(totalMinutes)} / 법정 ${targetHours}시간 — ${isMet ? "충족 ✅" : `남은 ${formatEduMinutes(remainingMinutes)} ⚠️`}`;
+
+  return {
+    periodLabel,
+    count,
+    totalMinutes,
+    legalMinutes,
+    remainingMinutes,
+    isMet,
+    skipCheck,
+    cumLine,
+    cumNote: "(달력 기준 · 같은 현장·같은 교육종류 회차의 합계 · 전원 참석 가정)"
+  };
+}
+
+function buildCumulativeEduPlan(targetHours, period, parsed, skipCheck = false) {
+  const months = getEduPeriodMonths(period);
+  const periodShort = months === 6 ? "반기" : "연";
+  const legalMinutes = Math.round(targetHours * 60);
+  const monthlyMinutes = Math.ceil(legalMinutes / months);
+  let checkLine = "";
+  let planStatus = "";
+
+  if (parsed && parsed.minutes !== null && parsed.minutes > 0) {
+    const totalInputMinutes = parsed.minutes * months;
+    const isPlanMet = totalInputMinutes >= legalMinutes;
+    const sumText = formatEduMinutes(totalInputMinutes);
+    const neededText = formatEduMinutes(monthlyMinutes);
+    if (skipCheck) {
+      checkLine = `현재 입력 ${parsed.inputText} × 월 1회 → ${periodShort} 합계 ${sumText} / 법정 ${targetHours}시간 (점검 꺼짐)`;
+      planStatus = "";
+    } else {
+      checkLine = `현재 입력 ${parsed.inputText} × 월 1회 → ${periodShort} 합계 ${sumText} ${isPlanMet ? "충족 ✅" : `부족 ⚠️ (월 ${neededText} 이상 필요)`}`;
+      planStatus = isPlanMet ? "ok" : "warn";
+    }
+  }
+
+  return {
+    months,
+    periodShort,
+    monthlyText: formatEduMinutes(monthlyMinutes),
+    checkLine,
+    planStatus
+  };
+}
+
 function evaluateEduHours(session) {
   if (!eduHoursData || !session) return null;
 
   const workerClass = ["daily", "short", "other"].includes(session.workerClass) ? session.workerClass : "daily";
+  const regularClass = ["other", "office", "sales"].includes(session.regularClass) ? session.regularClass : "other";
   const shortTerm = session.shortTermWork === true;
+  const skipCheck = session.skipEduHoursCheck === true;
   const parsed = parseEduMinutes(session.timeText || "");
 
   if (session.eduType === "regular") {
     const rg = eduHoursData.regular;
     if (!rg) return null;
+    const regularLabels = {
+      other: "그 밖의 근로자",
+      office: "사무직",
+      sales: "판매업무 직접 종사"
+    };
+    const targetHours = Number(rg[regularClass] !== undefined ? rg[regularClass] : rg.other);
+    const plan = buildCumulativeEduPlan(targetHours, rg.period, parsed, skipCheck);
+    const cumSummary = computeCumulativeEduMinutes(session);
     return {
       cumulative: true,
+      skipCheck,
       showWorkerClass: false,
+      showRegularClass: true,
+      regularClass,
+      targetHours,
+      period: rg.period,
       showShortOption: false,
       showShortTerm: false,
-      infoText: `법정 기준: 사무·판매 ${rg.period} ${rg.office}시간 / 그 외 ${rg.period} ${rg.other}시간 (회차 합산 필요)`,
+      infoText: `법정 기준(별표 4): ${regularLabels[regularClass]} ${rg.period} ${targetHours}시간 이상 — 연 환산 ${targetHours * 2}시간 · 회차를 나눠 실시할 수 있으나 기간 합계로 충족해야 합니다.`,
+      planLine: `월별 분배 안내: 월 1회 실시 시 월 ${plan.monthlyText} (${plan.periodShort} ${plan.months}회 = ${targetHours}시간)`,
+      checkLine: plan.checkLine,
+      planStatus: plan.planStatus,
+      cumSummary,
       parsed,
       isShortage: false
     };
@@ -8426,12 +8933,23 @@ function evaluateEduHours(session) {
   if (session.eduType === "supervisor") {
     const sv = eduHoursData.supervisor;
     if (!sv) return null;
+    const targetHours = Number(sv.regular);
+    const plan = buildCumulativeEduPlan(targetHours, sv.period, parsed, skipCheck);
+    const cumSummary = computeCumulativeEduMinutes(session);
     return {
       cumulative: true,
+      skipCheck,
       showWorkerClass: false,
+      showRegularClass: false,
+      targetHours,
+      period: sv.period,
       showShortOption: false,
       showShortTerm: false,
-      infoText: `법정 기준: 관리감독자 정기교육 ${sv.period} ${sv.regular}시간 (회차 합산 필요)`,
+      infoText: `법정 기준(별표 4): 관리감독자 정기교육 ${sv.period} ${targetHours}시간 이상 · 회차를 나눠 실시할 수 있으나 기간 합계로 충족해야 합니다.`,
+      planLine: `월별 분배 안내: 월 평균 ${plan.monthlyText} (${plan.periodShort} ${plan.months}회 = ${targetHours}시간) · 분기 4시간 × 4회로도 가능`,
+      checkLine: plan.checkLine,
+      planStatus: plan.planStatus,
+      cumSummary,
       parsed,
       isShortage: false
     };
@@ -8498,9 +9016,10 @@ function evaluateEduHours(session) {
     return null;
   }
 
-  const isShortage = (minHours !== null && parsed.minutes !== null && parsed.minutes < minHours * 60);
+  const isShortage = !skipCheck && (minHours !== null && parsed.minutes !== null && parsed.minutes < minHours * 60);
   return {
     cumulative: false,
+    skipCheck,
     showWorkerClass,
     showShortOption,
     showShortTerm,
@@ -8530,9 +9049,14 @@ function updateEduHoursHelperUI(session) {
   helper.style.display = "flex";
   const lblWc = document.getElementById("lbl-gapji-workerClass");
   const selWc = document.getElementById("gapji-workerClass");
+  const lblRc = document.getElementById("lbl-gapji-regularClass");
+  const selRc = document.getElementById("gapji-regularClass");
   const wrapSt = document.getElementById("wrap-shortTermWork");
   const chkSt = document.getElementById("gapji-shortTermWork");
+  const chkSkip = document.getElementById("gapji-skipEduHoursCheck");
   const statusEl = document.getElementById("edu-hours-status");
+  const planEl = document.getElementById("edu-hours-plan");
+  const planActionsEl = document.getElementById("edu-hours-plan-actions");
 
   if (lblWc) lblWc.style.display = evalRes.showWorkerClass ? "inline-block" : "none";
   if (selWc) {
@@ -8546,13 +9070,22 @@ function updateEduHoursHelperUI(session) {
     if (!evalRes.showShortOption && val === "short") val = "other";
     selWc.value = val;
   }
+  const showRc = evalRes.showRegularClass === true;
+  if (lblRc) lblRc.style.display = showRc ? "inline-block" : "none";
+  if (selRc) {
+    selRc.style.display = showRc ? "inline-block" : "none";
+    selRc.value = ["other", "office", "sales"].includes(session.regularClass) ? session.regularClass : "other";
+  }
   if (wrapSt) wrapSt.style.display = evalRes.showShortTerm ? "inline-flex" : "none";
   if (chkSt) chkSt.checked = (session.shortTermWork === true);
+  if (chkSkip) chkSkip.checked = (session.skipEduHoursCheck === true);
 
   if (statusEl) {
     statusEl.className = "edu-hours-status";
     if (evalRes.cumulative) {
       statusEl.textContent = `ℹ️ ${evalRes.infoText}`;
+    } else if (evalRes.skipCheck) {
+      statusEl.textContent = `ℹ️ 교육시간 점검 꺼짐 (참고: 법정 최소 ${evalRes.minHours}시간 · 별표 4 · ${evalRes.targetLabel})`;
     } else {
       let msg = `법정 최소 교육시간: ${evalRes.minHours}시간 (별표 4 · ${evalRes.targetLabel})`;
       if (evalRes.parsed.minutes !== null) {
@@ -8571,6 +9104,195 @@ function updateEduHoursHelperUI(session) {
       statusEl.textContent = msg;
     }
   }
+
+  if (planEl) {
+    planEl.textContent = "";
+    planEl.className = "edu-hours-plan no-print";
+    if (evalRes.cumulative && evalRes.planLine) {
+      if (evalRes.planStatus === "ok") planEl.classList.add("is-ok");
+      else if (evalRes.planStatus === "warn") planEl.classList.add("is-warn");
+
+      const lineDiv = document.createElement("div");
+      lineDiv.className = "edu-hours-plan-line";
+      lineDiv.textContent = evalRes.planLine;
+      planEl.appendChild(lineDiv);
+
+      if (evalRes.checkLine) {
+        const checkDiv = document.createElement("div");
+        checkDiv.className = "edu-hours-plan-check";
+        checkDiv.textContent = evalRes.checkLine;
+        planEl.appendChild(checkDiv);
+      }
+      if (evalRes.cumSummary) {
+        const cumDiv = document.createElement("div");
+        const cumClass = evalRes.cumSummary.skipCheck
+          ? "edu-hours-plan-cum"
+          : `edu-hours-plan-cum ${evalRes.cumSummary.isMet ? "is-ok" : "is-warn"}`;
+        cumDiv.className = cumClass;
+        cumDiv.textContent = evalRes.cumSummary.cumLine;
+        planEl.appendChild(cumDiv);
+
+        const noteDiv = document.createElement("div");
+        noteDiv.className = "edu-hours-plan-note";
+        noteDiv.textContent = evalRes.cumSummary.cumNote;
+        planEl.appendChild(noteDiv);
+      }
+      planEl.style.display = "flex";
+      if (planActionsEl) planActionsEl.style.display = "flex";
+    } else {
+      planEl.style.display = "none";
+      if (planActionsEl) planActionsEl.style.display = "none";
+    }
+  }
+}
+
+function getSessionDuplicateKey(s) {
+  const d = (s?.date || "").trim();
+  const et = s?.eduType || "newhire";
+  if (et === "regular") {
+    const rc = ["other", "office", "sales"].includes(s?.regularClass) ? s.regularClass : "other";
+    return `${d}::regular::${rc}`;
+  }
+  return `${d}::${et}`;
+}
+
+function updateMonthlyCloneModalPreview() {
+  const modal = document.getElementById("modal-monthly-clone");
+  if (!modal) return;
+  const countIn = document.getElementById("monthly-clone-count");
+  const errEl = document.getElementById("monthly-clone-error");
+  const prevEl = document.getElementById("monthly-clone-preview");
+  const confirmBtn = document.getElementById("btn-monthly-clone-confirm");
+  const curr = getCurrentSession();
+
+  const parsedDate = parseStrictIsoDateLocal(curr?.date);
+  if (!parsedDate) {
+    if (errEl) {
+      errEl.textContent = "현재 회차의 교육 일자(YYYY-MM-DD)가 올바르지 않아 월별 반복 복제를 할 수 없습니다.";
+      errEl.style.display = "block";
+    }
+    if (prevEl) prevEl.textContent = "";
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  let count = parseInt(countIn?.value || "0", 10);
+  if (isNaN(count) || count < 1 || count > 12) {
+    if (errEl) {
+      errEl.textContent = "반복 횟수는 1~12 사이의 정수여야 합니다.";
+      errEl.style.display = "block";
+    }
+    if (prevEl) prevEl.textContent = "";
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  if (errEl) errEl.style.display = "none";
+  if (confirmBtn) confirmBtn.disabled = false;
+
+  const existingKeys = new Set((appState.sessions || []).map(getSessionDuplicateKey));
+  const lines = [];
+  for (let i = 1; i <= count; i++) {
+    const shifted = addMonthsIsoLocal(curr.date, i);
+    if (!shifted.ok) continue;
+    const key = getSessionDuplicateKey({ ...curr, date: shifted.date });
+    const isDup = existingKeys.has(key);
+    lines.push(`${i}. ${shifted.date}${isDup ? " (이미 있어 건너뜀)" : ""}`);
+    existingKeys.add(key);
+  }
+  if (prevEl) prevEl.textContent = lines.join("\n");
+}
+
+function closeMonthlyCloneModal(restoreFocus = true) {
+  const modal = document.getElementById("modal-monthly-clone");
+  if (!modal) return;
+  modal.style.display = "none";
+  if (restoreFocus) {
+    const btnMenu = document.getElementById("btn-clone-menu");
+    if (btnMenu) btnMenu.focus();
+  }
+}
+
+function openMonthlyCloneModal() {
+  const modal = document.getElementById("modal-monthly-clone");
+  if (!modal) return;
+  const curr = getCurrentSession();
+  const countIn = document.getElementById("monthly-clone-count");
+  const applyWrap = document.getElementById("monthly-clone-apply-rec-wrap");
+  const applyChk = document.getElementById("monthly-clone-apply-rec");
+
+  const isCum = curr?.eduType === "regular" || curr?.eduType === "supervisor";
+  if (countIn) {
+    countIn.value = curr?.eduType === "supervisor" ? "11" : "5";
+  }
+  if (applyWrap) applyWrap.style.display = isCum ? "flex" : "none";
+  if (applyChk) applyChk.checked = isCum;
+
+  updateMonthlyCloneModalPreview();
+  modal.style.display = "flex";
+  if (countIn) countIn.focus();
+}
+
+function executeMonthlyClone() {
+  const curr = getCurrentSession();
+  const parsedDate = parseStrictIsoDateLocal(curr?.date);
+  if (!parsedDate) return;
+
+  const countIn = document.getElementById("monthly-clone-count");
+  const count = parseInt(countIn?.value || "0", 10);
+  if (isNaN(count) || count < 1 || count > 12) return;
+
+  const applyChk = document.getElementById("monthly-clone-apply-rec");
+  const isCum = curr.eduType === "regular" || curr.eduType === "supervisor";
+  const evalRes = isCum ? evaluateEduHours(curr) : null;
+  const shouldApplyRec = Boolean(isCum && applyChk && applyChk.checked && evalRes && evalRes.cumulative);
+  const recRes = shouldApplyRec ? buildRecommendedTimeText(evalRes.targetHours, evalRes.period, curr.timeText) : null;
+
+  const existingKeys = new Set((appState.sessions || []).map(getSessionDuplicateKey));
+  const baseTs = Date.now();
+  const rand = Math.random().toString(36).slice(2, 6);
+  let createdCount = 0;
+  let skippedCount = 0;
+  let firstCreatedId = null;
+
+  for (let i = 1; i <= count; i++) {
+    const shifted = addMonthsIsoLocal(curr.date, i);
+    if (!shifted.ok) {
+      skippedCount += 1;
+      continue;
+    }
+    const dupKey = getSessionDuplicateKey({ ...curr, date: shifted.date });
+    if (existingKeys.has(dupKey)) {
+      skippedCount += 1;
+      continue;
+    }
+    existingKeys.add(dupKey);
+
+    const cloned = JSON.parse(JSON.stringify(curr));
+    cloned.id = `session_${baseTs}_${rand}_${i}`;
+    cloned.date = shifted.date;
+    if (curr.name && typeof curr.name === "string" && curr.name.trim()) {
+      cloned.name = `${curr.name.trim()} ${shifted.monthNum}월`.slice(0, 60);
+    } else {
+      cloned.name = "";
+    }
+    if (recRes && recRes.ok) {
+      cloned.timeText = recRes.text;
+    }
+
+    appState.sessions.push(cloned);
+    if (!firstCreatedId) firstCreatedId = cloned.id;
+    createdCount += 1;
+  }
+
+  closeMonthlyCloneModal(false);
+  if (createdCount > 0 && firstCreatedId) {
+    appState.currentSessionId = firstCreatedId;
+    updateSessionSelectOptions();
+    applyCurrentSessionToForm();
+    onSessionDataChanged();
+  }
+  setStatus(`월별 반복 복제 완료: ${createdCount}개 생성 (건너뜀 ${skippedCount}개)`, createdCount === 0);
 }
 
 function initEduHoursEvents() {
@@ -8583,12 +9305,73 @@ function initEduHoursEvents() {
     });
   }
 
+  const selRc = document.getElementById("gapji-regularClass");
+  if (selRc) {
+    selRc.addEventListener("change", (e) => {
+      const s = getCurrentSession();
+      s.regularClass = e.target.value;
+      onSessionDataChanged();
+    });
+  }
+
   const chkSt = document.getElementById("gapji-shortTermWork");
   if (chkSt) {
     chkSt.addEventListener("change", (e) => {
       const s = getCurrentSession();
       s.shortTermWork = e.target.checked;
       onSessionDataChanged();
+    });
+  }
+
+  const chkSkip = document.getElementById("gapji-skipEduHoursCheck");
+  if (chkSkip) {
+    chkSkip.addEventListener("change", (e) => {
+      const s = getCurrentSession();
+      s.skipEduHoursCheck = e.target.checked;
+      onSessionDataChanged();
+    });
+  }
+
+  const btnApplyRec = document.getElementById("btn-apply-recommended-time");
+  if (btnApplyRec) {
+    btnApplyRec.addEventListener("click", () => {
+      const s = getCurrentSession();
+      const evalRes = evaluateEduHours(s);
+      if (!evalRes || !evalRes.cumulative) return;
+      const timeEl = document.getElementById("gapji-timeText");
+      const baseTime = timeEl ? timeEl.value : s.timeText;
+      const rec = buildRecommendedTimeText(evalRes.targetHours, evalRes.period, baseTime);
+      if (!rec.ok) {
+        setStatus(rec.error, true);
+        return;
+      }
+      s.timeText = rec.text;
+      if (timeEl) timeEl.value = rec.text;
+      onSessionDataChanged();
+      setStatus(`월 권장 시간(${rec.text})이 적용되었습니다.`);
+    });
+  }
+
+  const mcCount = document.getElementById("monthly-clone-count");
+  if (mcCount) {
+    mcCount.addEventListener("input", updateMonthlyCloneModalPreview);
+  }
+  const mcClose = document.getElementById("btn-monthly-clone-close");
+  const mcCancel = document.getElementById("btn-monthly-clone-cancel");
+  const mcConfirm = document.getElementById("btn-monthly-clone-confirm");
+  const mcModal = document.getElementById("modal-monthly-clone");
+  if (mcClose) mcClose.addEventListener("click", () => closeMonthlyCloneModal(true));
+  if (mcCancel) mcCancel.addEventListener("click", () => closeMonthlyCloneModal(true));
+  if (mcConfirm) mcConfirm.addEventListener("click", executeMonthlyClone);
+  if (mcModal) {
+    mcModal.addEventListener("click", (e) => {
+      if (e.target === mcModal) closeMonthlyCloneModal(true);
+    });
+    mcModal.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeMonthlyCloneModal(true);
+      }
     });
   }
 }

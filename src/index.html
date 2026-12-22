@@ -29,7 +29,7 @@
       </p>
       <div class="splash-footer-meta">
         <span id="splash-contact-email">후원 및 문의 : github.com/hguyswow/Minos-SafeFlow</span>
-        <span>v0.7.1</span>
+        <span>v0.7.2</span>
       </div>
       <div class="splash-actions">
         <button type="button" id="btn-splash-start" class="btn-splash-start">시작하기</button>
@@ -44,7 +44,7 @@
       <div class="sidebar-header">
         <h1 class="app-title">Minos SafeFlow</h1>
         <span class="app-subtitle">안전교육일지툴</span>
-        <span class="app-version">v0.7.1</span>
+        <span class="app-version">v0.7.2</span>
       </div>
       <nav class="tab-nav">
         <button class="nav-tab active" data-tab="gapji">
@@ -108,6 +108,8 @@
                 <button type="button" class="clone-menu-item" role="menuitem" data-shift="0">그대로 복제</button>
                 <button type="button" class="clone-menu-item" role="menuitem" data-shift="1">다음 날로 복제 (+1일)</button>
                 <button type="button" class="clone-menu-item" role="menuitem" data-shift="7">다음 주로 복제 (+7일, 같은 요일)</button>
+                <div class="clone-menu-divider" role="separator"></div>
+                <button type="button" class="clone-menu-item" role="menuitem" data-action="monthly">월별 반복 복제…</button>
               </div>
             </div>
             <button type="button" id="btn-delete-session" class="btn btn-danger-outline btn-sm">삭제</button>
@@ -275,12 +277,26 @@
                       <option value="short">1주 초과~1개월 이하 기간제</option>
                       <option value="other">그 밖의 근로자</option>
                     </select>
+                    <label class="edu-hours-label" for="gapji-regularClass" id="lbl-gapji-regularClass" style="display: none;">대상 구분</label>
+                    <select id="gapji-regularClass" class="form-select form-select-sm" style="display: none;">
+                      <option value="other">그 밖의 근로자</option>
+                      <option value="office">사무직</option>
+                      <option value="sales">판매업무 직접 종사</option>
+                    </select>
                     <label class="checkbox-label edu-hours-short-chk" id="wrap-shortTermWork" style="display: none;">
                       <input type="checkbox" id="gapji-shortTermWork">
                       <span>단기간·간헐적 작업</span>
                     </label>
+                    <label class="checkbox-label edu-hours-skip-chk" id="wrap-skipEduHoursCheck">
+                      <input type="checkbox" id="gapji-skipEduHoursCheck">
+                      <span>이 회차는 교육시간 점검 안 함</span>
+                    </label>
                   </div>
                   <div id="edu-hours-status" class="edu-hours-status"></div>
+                  <div id="edu-hours-plan" class="edu-hours-plan no-print" style="display: none;"></div>
+                  <div id="edu-hours-plan-actions" class="edu-hours-plan-actions no-print" style="display: none;">
+                    <button type="button" id="btn-apply-recommended-time" class="btn btn-secondary btn-sm no-print">월 권장 시간 적용</button>
+                  </div>
                 </div>
               </div>
               <div class="form-group" id="msds-time-group">
@@ -436,7 +452,7 @@
           <div class="attach-list-column" id="attach-list-column">
             <div class="column-header">
               <h3 class="card-title" id="attach-list-title">첨부 문서 목록</h3>
-              <p class="card-desc">출력할 문서를 체크하고, 문서를 클릭하여 서명/도장을 배치하세요. (이미지/PDF 드래그 추가 지원)</p>
+              <p class="card-desc">출력할 문서를 체크하고, 문서를 클릭하여 서명/도장을 배치하세요. 가로 문서는 자동으로 세로에 맞춰 넣고, 방향이 반대면 편집 화면의 회전 버튼으로 바꿀 수 있습니다. (이미지/PDF 드래그 추가 지원)</p>
             </div>
             <div id="attach-cards-list" class="attach-cards-list">
               <!-- JS에서 첨부 카드 동적 렌더링 -->
@@ -472,6 +488,13 @@
                   <span class="toolbar-label">배치:</span>
                   <button type="button" id="btn-save-layout-preset" class="btn btn-sm btn-secondary" title="현재 도장·글상자 배치를 프리셋으로 저장">💾 배치 저장</button>
                   <button type="button" id="btn-load-layout-preset" class="btn btn-sm btn-secondary" title="저장된 배치 프리셋 불러오기">📂 배치 불러오기</button>
+                </div>
+                <div class="attach-page-rot-group no-print" id="attach-page-rot-group">
+                  <span class="toolbar-label">문서 방향:</span>
+                  <button type="button" id="btn-attach-rot-ccw" class="btn btn-sm btn-secondary" title="현재 문서 왼쪽 90° 회전" aria-label="현재 문서 왼쪽 90도 회전">↺ 90°</button>
+                  <button type="button" id="btn-attach-rot-cw" class="btn btn-sm btn-secondary" title="현재 문서 오른쪽 90° 회전" aria-label="현재 문서 오른쪽 90도 회전">↻ 90°</button>
+                  <button type="button" id="btn-attach-rot-180" class="btn btn-sm btn-secondary" title="현재 문서 180° 회전" aria-label="현재 문서 180도 회전">⟲ 180°</button>
+                  <button type="button" id="btn-attach-rot-restore" class="btn btn-sm btn-secondary" style="display: none;" title="내장 서식 원본 방향으로 복원">원본 복원</button>
                 </div>
                 <div class="overlay-selected-controls is-idle" id="overlay-selected-controls">
                   <button type="button" id="btn-duplicate-overlay" class="btn btn-sm btn-secondary" title="선택된 항목 복제">복제</button>
@@ -1125,7 +1148,7 @@
           <details class="guide-item">
             <summary>1. 시작하기 (교육 회차 · 세션 관리)</summary>
             <div class="guide-item-body">
-              <p>교육 1회차는 1개의 세션으로 저장됩니다. 갑지 작성 탭 상단의 드롭다운에서 회차를 전환하고, <strong>+ 새 교육</strong>, <strong>복제</strong>, <strong>삭제</strong> 버튼으로 관리할 수 있습니다. <strong>복제</strong> 옆 <code>▾</code> 메뉴로 다음 날(+1일)이나 다음 주(+7일) 날짜로 바로 복제할 수도 있습니다. 회차 이름을 비워 두면 날짜와 교육종류 기준으로 자동 이름이 부여되며, 같은 날 여러 회차를 만들면 <code>· 1회차</code>, <code>· 2회차</code> 순으로 자동 구분됩니다.</p>
+              <p>교육 1회차는 1개의 세션으로 저장됩니다. 갑지 작성 탭 상단의 드롭다운에서 회차를 전환하고, <strong>+ 새 교육</strong>, <strong>복제</strong>, <strong>삭제</strong> 버튼으로 관리할 수 있습니다. <strong>복제</strong> 옆 <code>▾</code> 메뉴로 다음 날(+1일)이나 다음 주(+7일) 날짜로 바로 복제할 수도 있습니다. 정기교육·관리감독자 교육은 <code>▾</code> 메뉴의 <strong>월별 반복 복제…</strong>로 같은 일자의 월별 회차를 한 번에(1~12개) 만들 수 있습니다(같은 날짜·교육종류 회차는 건너뜀). 회차 이름을 비워 두면 날짜와 교육종류 기준으로 자동 이름이 부여되며, 같은 날 여러 회차를 만들면 <code>· 1회차</code>, <code>· 2회차</code> 순으로 자동 구분됩니다.</p>
             </div>
           </details>
           <details class="guide-item">
@@ -1134,7 +1157,9 @@
               <p><strong>교육 종류(6종):</strong> <strong>신규채용자교육</strong>과 <strong>작업내용 변경 시 교육</strong>은 [별표 5] 제1호 다목 11항목을 공용하고, <strong>근로자 정기교육</strong>·<strong>관리감독자교육</strong>은 해당 법정 내용을 출력합니다. <strong>특수형태근로종사자</strong>는 최초 노무제공 시 교육으로 갑지 신규채용 줄에 <code>(특수형태근로)</code>가 부기되며, <strong>위험작업 특별교육</strong> 선택 시 40종 작업 선택과 <strong>특수형태근로종사자 대상(제95조 나목) 표시</strong> 옵션을 지원합니다.</p>
               <p><strong>[기타 현장 추가]:</strong> 입력 내용은 자유롭게 편집할 수 있으며, <strong>갑지에 [기타 현장 추가] 칸 출력</strong>(출력 포함) 체크를 해제하거나 칸을 비우면 갑지에 출력되지 않습니다(신규채용·작업내용 변경 시 교육은 기존 6항목이 기본값입니다).</p>
               <p><strong>참석자 명단:</strong> <strong>설정</strong> 탭의 <strong>근로자 명단</strong>에 근로자를 등록해 두면 갑지 탭 <code>참석자 명단</code>에서 회차별로 체크해 참석 인원을 자동 계산할 수 있습니다(체크 시 입력칸 자동 잠김). <strong>참석자 명단 쪽 출력</strong>을 켜면 서명란이 있는 A4 명단 시트(쪽당 25행, 수기 빈 줄 0~30줄)가 MSDS 뒤에 추가됩니다.</p>
-              <p><strong>교육시간 점검:</strong> 본 교육 시간 표기 아래 도우미에서 <strong>대상 구분</strong>과 <code>단기간·간헐적 작업</code> 여부를 선택하면 [별표 4] 기준 법정 최소 시간을 안내하며, 미달 시 인쇄 전 점검에서 경고합니다(참고용이며 영 별표 1 등 1/2 감경은 미반영, 정기·관리감독자 정기교육은 누적 기준 안내만 표시).</p>
+              <p><strong>교육시간 점검:</strong> 본 교육 시간 표기 아래 도우미에서 <strong>대상 구분</strong>과 <code>단기간·간헐적 작업</code> 여부를 선택하면 [별표 4] 기준 법정 최소 시간을 안내하며, 미달 시 도우미와 인쇄 전 점검에서 경고합니다(참고용이며 영 별표 1 등 1/2 감경은 미반영).</p>
+              <p><strong>정기교육 · 관리감독자 교육(월 단위 운영):</strong> 반기(정기교육)·연간(관리감독자) 법정 시간을 월별 회차 시간으로 나눠 안내하며, <strong>월 권장 시간 적용</strong> 버튼으로 본 교육 시간을 월 권장 시간으로 채울 수 있습니다(시작 시각 유지). 같은 현장·같은 교육종류의 달력 기준 반기/연 누적 시간도 함께 표시됩니다(전원 참석 가정, 참고용). 정기교육은 대상 구분(그 밖의 근로자 / 사무직 / 판매업무 직접 종사)을 고를 수 있습니다.</p>
+              <p><strong>점검 끄기:</strong> <code>이 회차는 교육시간 점검 안 함</code>을 체크하면 그 회차만 미달 경고·인쇄 전 점검 경고가 빠지고 법정 시간은 참고로만 표시됩니다. 법정 최소 시간은 [별표 4] 기준입니다.</p>
               <p><strong>MSDS · 현장사진:</strong> MSDS 갑지 <code>[기타물질]</code>은 공종 선택 칩(기타·공통 포함 24종)으로 골라 넣거나 직접 입력할 수 있으며, 3줄 가드로 출력 분량을 미리 확인할 수 있습니다. 현장사진 2장은 드래그앤드롭·파일 선택 외에도 <strong>갑지 작성</strong> 탭에서 <code>Ctrl+V</code>로 바로 붙여넣을 수 있습니다(다른 탭에서는 동작하지 않습니다).</p>
               <p>각 카드 제목을 누르면 접고 펼 수 있으며 상태는 저장됩니다.</p>
             </div>
@@ -1142,7 +1167,7 @@
           <details class="guide-item">
             <summary>3. 첨부 · 서명 (내장 7종 + 직접 추가 및 도장 배치)</summary>
             <div class="guide-item-body">
-              <p><strong>첨부 · 서명</strong> 탭 좌측 카드에서 <strong>출력 포함</strong>을 체크한 서식만 인쇄 묶음에 포함되며, <strong>+ 서식 추가</strong>로 이미지/PDF 서식을 추가하거나 카드를 숨김·삭제할 수 있습니다. 편집기 상단에서 결재란/도장 또는 <strong>+ 글상자</strong>를 추가해 위치·크기·회전을 조정한 뒤 <strong>💾 배치 저장</strong>으로 저장하고, 다른 회차에서 <strong>📂 배치 불러오기</strong>로 적용하거나 <strong>기본으로</strong> 지정해 <strong>+ 새 교육</strong> 시 자동 적용할 수 있습니다(프리셋은 세션 파일 <code>.nwsession</code>에는 포함되지 않습니다).</p>
+              <p><strong>첨부 · 서명</strong> 탭 좌측 카드에서 <strong>출력 포함</strong>을 체크한 서식만 인쇄 묶음에 포함되며, <strong>+ 서식 추가</strong>로 이미지/PDF 서식을 추가하거나 카드를 숨김·삭제할 수 있습니다. 가로 문서는 추가 시 자동으로 세로에 맞춰지며, 방향이 반대거나 옆으로 누운 서식은 편집 화면의 <strong>문서 방향</strong> 버튼(↺90°·↻90°·180°)으로 서식(쪽)마다 따로 바꿀 수 있습니다. 서명·도장·글상자가 올라간 서식은 회전하면 위치가 맞지 않아 해당 배치가 삭제되므로 방향을 먼저 맞춘 뒤 서명을 올리세요. 내장 서식 방향 변경은 이 PC에만 저장되며 <code>.nwsession</code>에는 포함되지 않고, <strong>원본 복원</strong> 버튼으로 되돌릴 수 있습니다. 편집기 상단에서 결재란/도장 또는 <strong>+ 글상자</strong>를 추가해 위치·크기·회전을 조정한 뒤 <strong>💾 배치 저장</strong>으로 저장하고, 다른 회차에서 <strong>📂 배치 불러오기</strong>로 적용하거나 <strong>기본으로</strong> 지정해 <strong>+ 새 교육</strong> 시 자동 적용할 수 있습니다(프리셋은 세션 파일 <code>.nwsession</code>에는 포함되지 않습니다).</p>
             </div>
           </details>
           <details class="guide-item">
@@ -1184,10 +1209,36 @@
           <details class="guide-item">
             <summary>10. 자주 묻는 질문 / 문제 해결</summary>
             <div class="guide-item-body">
-              <p>① 인쇄 시 빨간 원이나 색상이 빠진다면 인쇄 대화상자에서 '배경 그래픽' 옵션을 켜 주세요.<br>② 증빙 사진 탭에서 붙여넣은 사진은 증빙 목록에만 들어가며 갑지 현장사진에는 들어가지 않습니다.<br>③ 프로그램 표시 이름이 <strong>Minos SafeFlow</strong>로 바뀌어도 기존 데이터 폴더는 그대로 유지됩니다.<br>④ <strong>참석 인원 칸이 잠겨요:</strong> <code>참석자 명단</code>에서 1명 이상 선택하면 선택 수로 자동 계산되어 입력칸이 잠깁니다. 모두 선택 해제하면 수동 입력으로 돌아옵니다.<br>⑤ <strong><code>[기타 현장 추가]</code>가 인쇄되지 않아요:</strong> <strong>갑지에 [기타 현장 추가] 칸 출력</strong> 체크가 꺼져 있거나 입력칸이 비어 있으면 해당 블록을 출력하지 않습니다.</p>
+              <p>① 인쇄 시 빨간 원이나 색상이 빠진다면 인쇄 대화상자에서 '배경 그래픽' 옵션을 켜 주세요.<br>② 증빙 사진 탭에서 붙여넣은 사진은 증빙 목록에만 들어가며 갑지 현장사진에는 들어가지 않습니다.<br>③ 프로그램 표시 이름이 <strong>Minos SafeFlow</strong>로 바뀌어도 기존 데이터 폴더는 그대로 유지됩니다.<br>④ <strong>참석 인원 칸이 잠겨요:</strong> <code>참석자 명단</code>에서 1명 이상 선택하면 선택 수로 자동 계산되어 입력칸이 잠깁니다. 모두 선택 해제하면 수동 입력으로 돌아옵니다.<br>⑤ <strong><code>[기타 현장 추가]</code>가 인쇄되지 않아요:</strong> <strong>갑지에 [기타 현장 추가] 칸 출력</strong> 체크가 꺼져 있거나 입력칸이 비어 있으면 해당 블록을 출력하지 않습니다.<br>⑥ <strong>교육시간 미달 경고가 계속 떠요:</strong> 신규채용 등에서 법정 최소 시간(예: 일용 1시간)보다 짧게 운영하는 회차는 도우미의 <code>이 회차는 교육시간 점검 안 함</code>을 체크하면 그 회차만 경고가 사라집니다(기본은 점검).</p>
             </div>
           </details>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NW-51: 월별 반복 복제 모달 -->
+  <div id="modal-monthly-clone" class="modal-overlay no-print" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="modal-monthly-clone-title">
+    <div class="modal-dialog" style="max-width: 460px; width: 92vw;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-monthly-clone-title">📅 월별 반복 복제</h3>
+        <button type="button" id="btn-monthly-clone-close" class="modal-close-btn" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="monthly-clone-count">반복 횟수 (1~12개월, 간격 1개월 고정)</label>
+          <input type="number" id="monthly-clone-count" class="form-control" min="1" max="12" value="5">
+        </div>
+        <label class="checkbox-label" id="monthly-clone-apply-rec-wrap" style="display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer;">
+          <input type="checkbox" id="monthly-clone-apply-rec" checked>
+          <span>월 권장 시간 자동 적용</span>
+        </label>
+        <div id="monthly-clone-error" class="monthly-clone-error" style="display: none;"></div>
+        <div id="monthly-clone-preview" class="monthly-clone-preview"></div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+        <button type="button" id="btn-monthly-clone-cancel" class="btn btn-secondary">취소</button>
+        <button type="button" id="btn-monthly-clone-confirm" class="btn btn-primary">만들기</button>
       </div>
     </div>
   </div>

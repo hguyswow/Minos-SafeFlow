@@ -1,6 +1,6 @@
 [package]
 name = "newworker"
-version = "0.7.1"
+version = "0.7.2"
 description = "건설현장 안전교육 실시결과 갑지 및 첨부 출력기"
 authors = ["hguyswow"]
 edition = "2021"
