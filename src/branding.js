@@ -270,7 +270,37 @@
     const btnOpen = document.getElementById("btn-open-guide");
     const modal = document.getElementById("modal-guide");
     const btnClose = document.getElementById("btn-close-guide-modal");
+    const searchInput = document.getElementById("guide-search-input");
+    const searchEmpty = document.getElementById("guide-search-empty");
     if (!btnOpen || !modal) return;
+
+    function applyGuideSearch(resetOnEmpty = false) {
+      if (!searchInput) return;
+      const q = searchInput.value.trim().toLowerCase();
+      const items = modal.querySelectorAll("details.guide-item");
+      let visibleCount = 0;
+      items.forEach((d) => {
+        if (!q) {
+          d.style.display = "";
+          if (resetOnEmpty) d.open = false;
+          visibleCount += 1;
+        } else {
+          const matched = (d.textContent || "").toLowerCase().includes(q);
+          d.style.display = matched ? "" : "none";
+          if (matched) {
+            d.open = true;
+            visibleCount += 1;
+          }
+        }
+      });
+      if (searchEmpty) {
+        searchEmpty.style.display = q && visibleCount === 0 ? "block" : "none";
+      }
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", () => applyGuideSearch(true));
+    }
 
     let closeTimer = null;
     const reducedMotion =
@@ -281,6 +311,10 @@
       if (closeTimer) {
         clearTimeout(closeTimer);
         closeTimer = null;
+      }
+      if (searchInput) {
+        searchInput.value = "";
+        applyGuideSearch(false);
       }
       const items = modal.querySelectorAll("details.guide-item");
       items.forEach((d, idx) => {

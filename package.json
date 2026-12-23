@@ -1,6 +1,6 @@
 {
   "name": "newworker",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "건설현장 안전교육 실시결과 갑지 및 첨부 출력기",
   "private": true,
   "scripts": {

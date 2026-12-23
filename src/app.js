@@ -68,6 +68,7 @@ const appState = {
   hiddenAttachIds: [],
   attachOverrides: {},
   attachLayoutPresets: [],
+  msdsUserPresets: [],
   workers: []
 };
 
@@ -786,11 +787,17 @@ async function loadAndApplyState() {
       if (Array.isArray(parsed.customAttaches)) {
         appState.customAttaches = parsed.customAttaches
           .filter((a) => a && typeof a === "object" && Number.isInteger(a.id) && a.id >= 1001 && typeof a.file === "string" && a.file)
-          .map((a) => ({
-            id: a.id,
-            file: a.file,
-            title: typeof a.title === "string" && a.title.trim() ? a.title.trim().slice(0, 60) : `추가 서식 ${a.id}`
-          }));
+          .map((a) => {
+            const entry = {
+              id: a.id,
+              file: a.file,
+              title: typeof a.title === "string" && a.title.trim() ? a.title.trim().slice(0, 60) : `추가 서식 ${a.id}`
+            };
+            if (typeof a.group === "string" && a.group.trim()) {
+              entry.group = a.group.trim();
+            }
+            return entry;
+          });
       } else {
         appState.customAttaches = [];
       }
@@ -848,6 +855,10 @@ async function loadAndApplyState() {
       } else {
         appState.attachLayoutPresets = [];
       }
+
+      // NW-56: MSDS 사용자 프리셋 보정 (최대 20개)
+      appState.msdsUserPresets = normalizeMsdsUserPresets(parsed.msdsUserPresets);
+      if (typeof renderMsdsPresetChips === "function") renderMsdsPresetChips();
 
       if (parsed.currentSessionId) {
         appState.currentSessionId = parsed.currentSessionId;
@@ -927,7 +938,8 @@ function updateSessionSelectOptions() {
   appState.sessions.forEach((s) => {
     const opt = document.createElement("option");
     opt.value = s.id;
-    opt.textContent = getSessionDisplayName(s, appState.sessions);
+    const baseLabel = getSessionDisplayName(s, appState.sessions);
+    opt.textContent = (s.skipEduHoursCheck === true) ? `${baseLabel} · 점검 꺼짐` : baseLabel;
     if (s.id === currentVal) opt.selected = true;
     select.appendChild(opt);
   });
@@ -3326,11 +3338,164 @@ async function attachImageSrc(item) {
   return `assets/attach/${item.file}`;
 }
 
+const overlayImageAspectCache = new Map();
+
 function setAttachRotationButtonsDisabled(disabled) {
-  ["btn-attach-rot-ccw", "btn-attach-rot-cw", "btn-attach-rot-180", "btn-attach-rot-restore"].forEach((id) => {
+  [
+    "btn-attach-rot-ccw",
+    "btn-attach-rot-cw",
+    "btn-attach-rot-180",
+    "btn-attach-rot-restore",
+    "btn-attach-group-rot-ccw",
+    "btn-attach-group-rot-cw",
+    "btn-attach-group-rot-180"
+  ].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.disabled = Boolean(disabled);
   });
+}
+
+function getAttachGroupMembers(item) {
+  if (!item || (item.id < 1001 && !item.isCustom)) return [];
+  const customs = attachList.filter((a) => a && (a.id >= 1001 || a.isCustom)).sort((a, b) => a.id - b.id);
+  if (typeof item.group === "string" && item.group.trim()) {
+    return customs.filter((a) => a.group === item.group);
+  }
+  const m = /^(.*) \(p\.(\d+)\)$/.exec(item.title || "");
+  if (!m) return [item];
+  const prefix = m[1];
+  const candidates = customs.filter((a) => {
+    if (typeof a.group === "string" && a.group.trim()) return false;
+    const am = /^(.*) \(p\.(\d+)\)$/.exec(a.title || "");
+    return Boolean(am && am[1] === prefix);
+  });
+  const idx = candidates.findIndex((a) => a.id === item.id);
+  if (idx === -1) return [item];
+  let start = idx;
+  while (start > 0 && candidates[start - 1].id === candidates[start].id - 1) start--;
+  let end = idx;
+  while (end < candidates.length - 1 && candidates[end + 1].id === candidates[end].id + 1) end++;
+  const run = candidates.slice(start, end + 1);
+  return run.length >= 2 ? run : [item];
+}
+
+function mapOverlayThroughRotation(ov, hPct, xform, deg) {
+  const { W, H, sx, sy, sw, sh, normDeg, rw, rh, scale, dx, dy, outW, outH } = xform;
+  const safeW = (typeof ov.w === "number" && Number.isFinite(ov.w) && ov.w > 0) ? ov.w : 10;
+  const safeH = (typeof hPct === "number" && Number.isFinite(hPct) && hPct > 0) ? hPct : 5;
+  const ox = (typeof ov.x === "number" && Number.isFinite(ov.x)) ? ov.x : 0;
+  const oy = (typeof ov.y === "number" && Number.isFinite(ov.y)) ? ov.y : 0;
+
+  const cx = ((ox + safeW / 2) / 100) * W;
+  const cy = ((oy + safeH / 2) / 100) * H;
+  const u = cx - sx - sw / 2;
+  const v = cy - sy - sh / 2;
+
+  let u2 = u, v2 = v;
+  if (normDeg === 90) {
+    u2 = -v;
+    v2 = u;
+  } else if (normDeg === 180) {
+    u2 = -u;
+    v2 = -v;
+  } else if (normDeg === 270) {
+    u2 = v;
+    v2 = -u;
+  }
+
+  const X = u2 + rw / 2;
+  const Y = v2 + rh / 2;
+  const cx2 = dx + X * scale;
+  const cy2 = dy + Y * scale;
+
+  const w2px = (safeW / 100) * W * scale;
+  const h2px = (safeH / 100) * H * scale;
+  const w2 = (w2px / outW) * 100;
+  const x2 = ((cx2 - w2px / 2) / outW) * 100;
+  const y2 = ((cy2 - h2px / 2) / outH) * 100;
+  const oldRot = (typeof ov.rot === "number" && Number.isFinite(ov.rot)) ? ov.rot : 0;
+  const rot2 = ((oldRot + deg) % 360 + 360) % 360;
+
+  const round2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : 0);
+  const next = {
+    ...ov,
+    x: round2(x2),
+    y: round2(y2),
+    w: round2(w2),
+    rot: round2(rot2)
+  };
+  if (ov.type === "text") {
+    const oldFs = clampTextFontSize(ov.fontSize);
+    next.fontSize = clampTextFontSize(oldFs * (w2 / safeW));
+  }
+  return next;
+}
+
+async function getOverlayImageAspect(imageFile) {
+  if (!imageFile) return null;
+  if (overlayImageAspectCache.has(imageFile)) return overlayImageAspectCache.get(imageFile);
+  const src = await getImageBlobUrl(imageFile);
+  if (!src) return null;
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => {
+      const nw = im.naturalWidth || im.width;
+      const nh = im.naturalHeight || im.height;
+      const ratio = (nw > 0 && nh > 0) ? (nh / nw) : null;
+      if (ratio) overlayImageAspectCache.set(imageFile, ratio);
+      resolve(ratio);
+    };
+    im.onerror = () => resolve(null);
+    im.src = src;
+  });
+}
+
+async function estimateOverlayHeightPct(ov, W, H) {
+  const safeW = (typeof ov.w === "number" && Number.isFinite(ov.w) && ov.w > 0) ? ov.w : 10;
+  if (ov.type === "text") {
+    const container = document.getElementById("attach-canvas-overlays");
+    const domEl = container ? container.querySelector(`.attach-overlay-item[data-id="${ov.id}"]`) : null;
+    if (domEl && container && container.offsetHeight > 0 && domEl.offsetHeight > 0) {
+      return (domEl.offsetHeight / container.offsetHeight) * 100;
+    }
+    const textStr = typeof ov.text === "string" ? ov.text : "";
+    const lines = Math.max(1, textStr.split(/\r?\n/).length);
+    const fs = clampTextFontSize(ov.fontSize);
+    const fsPx = (fs / 100) * W;
+    const estHPx = lines * fsPx * 1.4 + 12;
+    return (estHPx / H) * 100;
+  }
+  const ratio = await getOverlayImageAspect(ov.imageFile);
+  const wPx = (safeW / 100) * W;
+  const hPx = ratio ? (wPx * ratio) : wPx;
+  return (hPx / H) * 100;
+}
+
+async function transformOverlaysForRotatedPage(pageId, xform, deg) {
+  let transformedCount = 0;
+  for (const s of (appState.sessions || [])) {
+    if (!s || !Array.isArray(s.attachOverlays)) continue;
+    for (let i = 0; i < s.attachOverlays.length; i++) {
+      const ov = s.attachOverlays[i];
+      if (!ov || ov.page !== pageId) continue;
+      const hPct = await estimateOverlayHeightPct(ov, xform.W, xform.H);
+      s.attachOverlays[i] = mapOverlayThroughRotation(ov, hPct, xform, deg);
+      transformedCount += 1;
+    }
+  }
+  if (Array.isArray(appState.attachLayoutPresets)) {
+    for (const preset of appState.attachLayoutPresets) {
+      if (!preset || typeof preset !== "object" || !Array.isArray(preset.overlays)) continue;
+      for (let i = 0; i < preset.overlays.length; i++) {
+        const ov = preset.overlays[i];
+        if (!ov || ov.page !== pageId) continue;
+        const hPct = await estimateOverlayHeightPct(ov, xform.W, xform.H);
+        preset.overlays[i] = mapOverlayThroughRotation(ov, hPct, xform, deg);
+        transformedCount += 1;
+      }
+    }
+  }
+  return transformedCount;
 }
 
 function getAttachOverlayImpact(pageId) {
@@ -3454,7 +3619,10 @@ function bakeRotatedAttachPngBytes(srcUrl, deg) {
             return;
           }
           const buf = await blob.arrayBuffer();
-          resolve(new Uint8Array(buf));
+          resolve({
+            bytes: new Uint8Array(buf),
+            xform: { W: w, H: h, sx, sy, sw, sh, normDeg, rw, rh, scale, dx, dy, outW: targetW, outH: targetH }
+          });
         }, "image/png");
       } catch (err) {
         reject(err);
@@ -3467,23 +3635,14 @@ function bakeRotatedAttachPngBytes(srcUrl, deg) {
   });
 }
 
-async function rotateActiveAttachItem(deg) {
-  if (isRotatingAttach) return;
-  const activeItem = attachList.find((a) => a.id === currentEditorAttachId);
-  if (!activeItem) return;
+async function rotateAttachItemCore(itemId, deg) {
+  const activeItem = attachList.find((a) => a.id === itemId);
+  if (!activeItem) throw new Error("서식 항목을 찾을 수 없습니다.");
 
-  const impact = getAttachOverlayImpact(activeItem.id);
-  if (impact.totalOverlays > 0) {
-    const ok = confirm(`이 서식에 배치된 서명/도장·글상자 ${impact.totalOverlays}개(회차 ${impact.affectedSessions}개)는 회전하면 위치가 맞지 않아 삭제됩니다. 계속할까요?`);
-    if (!ok) return;
-  }
-
-  isRotatingAttach = true;
-  setAttachRotationButtonsDisabled(true);
   let savedNewFile = "";
   try {
     const srcUrl = await attachImageSrc(activeItem);
-    const pngBytes = await bakeRotatedAttachPngBytes(srcUrl, deg);
+    const { bytes: pngBytes, xform } = await bakeRotatedAttachPngBytes(srcUrl, deg);
     const safeName = `attach_rot_${activeItem.id}_${Date.now()}.png`;
     const savedName = await tauriInvoke("save_image", { name: safeName, bytes: Array.from(pngBytes) });
     savedNewFile = (typeof savedName === "string" && savedName) ? savedName : safeName;
@@ -3511,17 +3670,67 @@ async function rotateActiveAttachItem(deg) {
       try { await tauriInvoke("delete_image", { name: oldFile }); } catch (_) { }
     }
 
-    await cleanupAttachPageOverlays(activeItem.id);
-    rebuildAttachList();
-    renderAttachCardsList();
-    await renderAttachEditor();
-    onSessionDataChanged();
-    setStatus(`"${activeItem.title}" 문서 방향을 회전했습니다.`);
+    const movedCount = await transformOverlaysForRotatedPage(activeItem.id, xform, deg);
+    return { activeItem, movedCount };
   } catch (err) {
     if (savedNewFile) {
       try { await tauriInvoke("delete_image", { name: savedNewFile }); } catch (_) { }
     }
+    throw err;
+  }
+}
+
+async function rotateActiveAttachItem(deg) {
+  if (isRotatingAttach) return;
+  const activeItem = attachList.find((a) => a.id === currentEditorAttachId);
+  if (!activeItem) return;
+
+  isRotatingAttach = true;
+  setAttachRotationButtonsDisabled(true);
+  try {
+    const { movedCount } = await rotateAttachItemCore(activeItem.id, deg);
+    rebuildAttachList();
+    renderAttachCardsList();
+    await renderAttachEditor();
+    onSessionDataChanged();
+    const extraMsg = movedCount > 0 ? " (서명/도장 위치가 자동 조정되었습니다)" : "";
+    setStatus(`"${activeItem.title}" 문서 방향을 회전했습니다.${extraMsg}`);
+  } catch (err) {
     setStatus(`문서 회전 실패: ${err?.message || err}`, true);
+  } finally {
+    isRotatingAttach = false;
+    setAttachRotationButtonsDisabled(false);
+  }
+}
+
+async function rotateAttachGroup(deg) {
+  if (isRotatingAttach) return;
+  const activeItem = attachList.find((a) => a.id === currentEditorAttachId);
+  const members = getAttachGroupMembers(activeItem);
+  if (members.length < 2) return;
+
+  const ok = confirm(`PDF 전체 ${members.length}쪽을 회전합니다(서명/도장은 위치가 자동 조정됩니다). 계속할까요?`);
+  if (!ok) return;
+
+  isRotatingAttach = true;
+  setAttachRotationButtonsDisabled(true);
+  let doneCount = 0;
+  try {
+    for (const member of members) {
+      await rotateAttachItemCore(member.id, deg);
+      doneCount += 1;
+    }
+    rebuildAttachList();
+    renderAttachCardsList();
+    await renderAttachEditor();
+    onSessionDataChanged();
+    setStatus(`PDF 전체 ${members.length}쪽을 회전했습니다.`);
+  } catch (err) {
+    rebuildAttachList();
+    renderAttachCardsList();
+    await renderAttachEditor();
+    onSessionDataChanged();
+    setStatus(`${members.length}쪽 중 ${doneCount}쪽 완료, 실패: ${err?.message || err}`, true);
   } finally {
     isRotatingAttach = false;
     setAttachRotationButtonsDisabled(false);
@@ -3722,6 +3931,7 @@ async function handleAddCustomAttachFiles(fileList) {
         setStatus(`PDF 서식 변환 중... (${file.name})`);
         const pages = await renderPdfToAttachPages(file);
         const baseTitle = sanitizeAttachTitle(file.name, "PDF 서식");
+        const pdfGroupId = pages.length > 1 ? `g_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` : "";
         for (const pg of pages) {
           const newId = appState.nextCustomAttachId++;
           const safeFile = `custom_attach_${newId}_${Date.now()}.png`;
@@ -3729,7 +3939,9 @@ async function handleAddCustomAttachFiles(fileList) {
           const actualName = (typeof savedName === "string" && savedName) ? savedName : safeFile;
           newlySavedFiles.push(actualName);
           const title = pages.length > 1 ? `${baseTitle.slice(0, 50)} (p.${pg.pageNum})` : baseTitle;
-          addedItems.push({ id: newId, file: actualName, title });
+          const entry = { id: newId, file: actualName, title };
+          if (pdfGroupId) entry.group = pdfGroupId;
+          addedItems.push(entry);
         }
       } else {
         setStatus(`이미지 서식 정규화 중... (${file.name})`);
@@ -4077,6 +4289,17 @@ async function renderAttachEditor() {
   if (restoreRotBtn) {
     const hasOverride = !isCustom && Boolean(appState.attachOverrides && appState.attachOverrides[String(activeItem.id)]);
     restoreRotBtn.style.display = hasOverride ? "inline-flex" : "none";
+  }
+  const groupRotWrap = document.getElementById("attach-group-rot-wrap");
+  if (groupRotWrap) {
+    const groupMembers = getAttachGroupMembers(activeItem);
+    if (groupMembers.length >= 2) {
+      groupRotWrap.style.display = "inline-flex";
+      const lbl = document.getElementById("label-attach-group-rot");
+      if (lbl) lbl.textContent = `PDF 전체(${groupMembers.length}쪽):`;
+    } else {
+      groupRotWrap.style.display = "none";
+    }
   }
   if (canvasBg) {
     const bgSrc = await attachImageSrc(activeItem);
@@ -4448,6 +4671,12 @@ function initAttachTabEvents() {
   if (btnAttachRotCw) btnAttachRotCw.addEventListener("click", () => rotateActiveAttachItem(90));
   if (btnAttachRot180) btnAttachRot180.addEventListener("click", () => rotateActiveAttachItem(180));
   if (btnAttachRotRestore) btnAttachRotRestore.addEventListener("click", () => restoreActiveBuiltinAttachDirection());
+  const btnGroupRotCcw = document.getElementById("btn-attach-group-rot-ccw");
+  const btnGroupRotCw = document.getElementById("btn-attach-group-rot-cw");
+  const btnGroupRot180 = document.getElementById("btn-attach-group-rot-180");
+  if (btnGroupRotCcw) btnGroupRotCcw.addEventListener("click", () => rotateAttachGroup(-90));
+  if (btnGroupRotCw) btnGroupRotCw.addEventListener("click", () => rotateAttachGroup(90));
+  if (btnGroupRot180) btnGroupRot180.addEventListener("click", () => rotateAttachGroup(180));
 
   // 3. 결재 슬롯 빠른 도장 추가 버튼들
   document.querySelectorAll(".btn-quick-stamp").forEach((btn) => {
@@ -9328,6 +9557,7 @@ function initEduHoursEvents() {
     chkSkip.addEventListener("change", (e) => {
       const s = getCurrentSession();
       s.skipEduHoursCheck = e.target.checked;
+      updateSessionSelectOptions();
       onSessionDataChanged();
     });
   }
@@ -9416,12 +9646,45 @@ function parseMsdsItemsList(text) {
   return out;
 }
 
+function normalizeMsdsUserPresets(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const p of rawList) {
+    if (!p || typeof p !== "object") continue;
+    const id = typeof p.id === "string" ? p.id.trim() : "";
+    const label = typeof p.label === "string" ? p.label.trim().slice(0, 12) : "";
+    if (!id || !label || !Array.isArray(p.items)) continue;
+    const seen = new Set();
+    const items = [];
+    for (const it of p.items) {
+      if (typeof it !== "string") continue;
+      const t = it.trim();
+      if (!t || seen.has(t)) continue;
+      seen.add(t);
+      items.push(t);
+    }
+    if (items.length === 0 || items.join(", ").length > 1000) continue;
+    out.push({ id, label, items });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+function getAllMsdsPresetGroups() {
+  const bundle = (msdsPresetsData && Array.isArray(msdsPresetsData.groups))
+    ? msdsPresetsData.groups.map((g) => ({ ...g, isUser: false }))
+    : [];
+  const user = (Array.isArray(appState.msdsUserPresets) ? appState.msdsUserPresets : [])
+    .map((u) => ({ ...u, isUser: true }));
+  return [...bundle, ...user];
+}
+
 function renderMsdsPresetChips() {
   const bar = document.getElementById("msds-preset-bar");
   const chipsWrap = document.getElementById("msds-preset-chips");
   if (!bar || !chipsWrap) return;
 
-  const groups = (msdsPresetsData && Array.isArray(msdsPresetsData.groups)) ? msdsPresetsData.groups : [];
+  const groups = getAllMsdsPresetGroups();
   if (groups.length === 0) {
     bar.style.display = "none";
     chipsWrap.innerHTML = "";
@@ -9429,9 +9692,12 @@ function renderMsdsPresetChips() {
   }
 
   bar.style.display = "block";
-  chipsWrap.innerHTML = groups.map((g) => `
-    <button type="button" class="msds-preset-chip" data-group-id="${escapeHtml(g.id)}" aria-pressed="false">${escapeHtml(g.label)}</button>
-  `).join("");
+  chipsWrap.innerHTML = groups.map((g) => {
+    if (g.isUser) {
+      return `<span class="msds-preset-chip-wrap is-user"><button type="button" class="msds-preset-chip is-user" data-group-id="${escapeHtml(g.id)}" aria-pressed="false">★ ${escapeHtml(g.label)}</button><button type="button" class="msds-preset-del" data-del-group-id="${escapeHtml(g.id)}" title="사용자 프리셋 삭제" aria-label="${escapeHtml(g.label)} 프리셋 삭제">×</button></span>`;
+    }
+    return `<button type="button" class="msds-preset-chip" data-group-id="${escapeHtml(g.id)}" aria-pressed="false">${escapeHtml(g.label)}</button>`;
+  }).join("");
   syncMsdsPresetChipsFromTextarea();
 }
 
@@ -9439,7 +9705,7 @@ function syncMsdsPresetChipsFromTextarea() {
   const chipsWrap = document.getElementById("msds-preset-chips");
   const textarea = document.getElementById("gapji-msdsExtra");
   if (!chipsWrap || !textarea) return;
-  const groups = (msdsPresetsData && Array.isArray(msdsPresetsData.groups)) ? msdsPresetsData.groups : [];
+  const groups = getAllMsdsPresetGroups();
   const currentSet = new Set(parseMsdsItemsList(textarea.value));
 
   chipsWrap.querySelectorAll(".msds-preset-chip").forEach((btn) => {
@@ -9484,9 +9750,23 @@ function initMsdsPresetsEvents() {
   if (!chipsWrap) return;
 
   chipsWrap.addEventListener("click", (e) => {
+    const delBtn = e.target.closest(".msds-preset-del");
+    if (delBtn) {
+      const delId = delBtn.getAttribute("data-del-group-id");
+      const list = Array.isArray(appState.msdsUserPresets) ? appState.msdsUserPresets : [];
+      const target = list.find((u) => u.id === delId);
+      if (!target) return;
+      if (!confirm(`"★ ${target.label}" 사용자 프리셋을 삭제할까요?`)) return;
+      appState.msdsUserPresets = list.filter((u) => u.id !== delId);
+      renderMsdsPresetChips();
+      onSessionDataChanged();
+      setStatus(`"${target.label}" 사용자 프리셋이 삭제되었습니다.`);
+      return;
+    }
+
     const btn = e.target.closest(".msds-preset-chip");
     if (!btn) return;
-    const groups = (msdsPresetsData && Array.isArray(msdsPresetsData.groups)) ? msdsPresetsData.groups : [];
+    const groups = getAllMsdsPresetGroups();
     const gid = btn.getAttribute("data-group-id");
     const grp = groups.find((g) => g.id === gid);
     if (!grp || !Array.isArray(grp.items)) return;
@@ -9535,6 +9815,66 @@ function initMsdsPresetsEvents() {
       setStatus("1000자 제한으로 일부 물질을 추가하지 않았습니다.", true);
     }
   });
+
+  const btnOpenSave = document.getElementById("btn-open-save-msds-preset");
+  const formWrap = document.getElementById("msds-user-preset-form");
+  const nameIn = document.getElementById("input-msds-preset-name");
+  const btnSave = document.getElementById("btn-save-msds-preset");
+  const btnCancel = document.getElementById("btn-cancel-msds-preset");
+  if (btnOpenSave && formWrap && nameIn) {
+    btnOpenSave.addEventListener("click", () => {
+      formWrap.style.display = "inline-flex";
+      nameIn.value = "";
+      nameIn.focus();
+    });
+  }
+  if (btnCancel && formWrap && nameIn) {
+    btnCancel.addEventListener("click", () => {
+      formWrap.style.display = "none";
+      nameIn.value = "";
+    });
+  }
+  if (btnSave && formWrap && nameIn) {
+    btnSave.addEventListener("click", () => {
+      const textarea = document.getElementById("gapji-msdsExtra");
+      const items = parseMsdsItemsList(textarea ? textarea.value : "");
+      if (items.length === 0) {
+        setStatus("저장할 물질이 없습니다. 먼저 물질을 입력하세요.", true);
+        return;
+      }
+      if (items.join(", ").length > 1000) {
+        setStatus("물질 목록이 1000자를 초과하여 프리셋으로 저장할 수 없습니다.", true);
+        return;
+      }
+      const label = nameIn.value.trim().slice(0, 12);
+      if (!label) {
+        setStatus("프리셋 이름을 입력하세요.", true);
+        nameIn.focus();
+        return;
+      }
+      if (!Array.isArray(appState.msdsUserPresets)) appState.msdsUserPresets = [];
+      const existingIdx = appState.msdsUserPresets.findIndex((u) => u.label === label);
+      if (existingIdx !== -1) {
+        if (!confirm(`"${label}" 프리셋이 이미 있습니다. 덮어쓸까요?`)) return;
+        appState.msdsUserPresets[existingIdx] = { ...appState.msdsUserPresets[existingIdx], label, items };
+      } else {
+        if (appState.msdsUserPresets.length >= 20) {
+          setStatus("사용자 프리셋은 최대 20개까지 저장할 수 있습니다.", true);
+          return;
+        }
+        appState.msdsUserPresets.push({
+          id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          label,
+          items
+        });
+      }
+      formWrap.style.display = "none";
+      nameIn.value = "";
+      renderMsdsPresetChips();
+      onSessionDataChanged();
+      setStatus(`★ ${label} 프리셋이 저장되었습니다.`);
+    });
+  }
 }
 
 // ==========================================================================

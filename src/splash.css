@@ -1179,12 +1179,41 @@
   }
 }
 
-/* NW-53: 첨부 문서 페이지 방향 회전 버튼 그룹 */
+/* NW-55: 가이드 모달 검색창 */
+.guide-search-wrap {
+  margin-bottom: 10px;
+}
+.guide-search-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-main, #1e293b);
+  font-size: 0.85rem;
+}
+.guide-search-empty {
+  margin: 8px 0;
+  padding: 10px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted, #64748b);
+}
+
+/* NW-53 / NW-57: 첨부 문서 페이지 방향 회전 버튼 그룹 */
 .attach-page-rot-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.attach-group-rot-wrap {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .edu-hours-helper {
@@ -1402,6 +1431,58 @@
 }
 :root[data-theme="dark"] .msds-line-guard.is-warn {
   color: #fb923c;
+}
+/* NW-56: MSDS 사용자 프리셋 */
+.msds-preset-chip-wrap.is-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.msds-preset-chip.is-user {
+  border-style: dashed;
+}
+.msds-preset-del {
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  border-radius: 999px;
+  width: 20px;
+  height: 20px;
+  line-height: 18px;
+  padding: 0;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.msds-preset-del:hover {
+  border-color: #ef4444;
+  color: #dc2626;
+}
+.msds-user-preset-actions {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.msds-user-preset-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.msds-user-preset-input {
+  padding: 3px 8px;
+  font-size: 0.78rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-main, #1e293b);
+  width: 160px;
+}
+:root[data-theme="dark"] .msds-user-preset-input {
+  background: #0f172a;
+  border-color: #475569;
+  color: #e2e8f0;
 }
 
 /* NW-49: 갑지 작성 탭 카드 접기/펴기 */
